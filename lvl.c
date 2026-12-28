@@ -1,0 +1,34 @@
+#include "obj.h"
+#include "lvl.h"
+#include "raylib.h"
+#include <stdlib.h>
+
+void add_obj(t_obj *obj, t_lvl *lvl)
+{
+    lvl->objs[lvl->nb_obj] = obj;
+    lvl->nb_obj++;
+}
+
+t_lvl *create_lvl(char *name)
+{
+    t_lvl *lvl = malloc(sizeof(t_lvl));
+
+    if (!lvl)
+        return (NULL);
+
+    lvl->nb_obj = 0;
+    lvl->objs[1024];
+    lvl->name = name;
+    return lvl;
+}
+
+void draw_objs(t_lvl *lvl)
+{
+    size_t  i = 0;
+
+    while (i < lvl->nb_obj)
+    {
+        DrawRectangle(lvl->objs[i]->x, lvl->objs[i]->y, lvl->objs[i]->h, lvl->objs[i]->w, GREEN);
+        i++;
+    }    
+}

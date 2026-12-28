@@ -23,7 +23,7 @@ void    draw_player(t_player *player)
 
 void    player_jump(t_player *player)
 {
-    if (player->y == GetScreenHeight() - player->size)
+    if (player->y >= GetScreenHeight() - player->size)
     {
         player->vy = screen_pos_y(player->jump_force);
         printf("%f\n", screen_pos_y(player->jump_force));
@@ -39,5 +39,5 @@ void    update_physics(t_player *player)
         player->vy = 0;
     }
     else
-        player->vy += screen_pos_x(GRAVITY);
+        player->vy += screen_pos_y(GRAVITY);
 }
