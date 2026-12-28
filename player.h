@@ -11,6 +11,7 @@ typedef struct s_player
     double vy;
     double jump_force;
     double size;
+    double passed_dist;
 } t_player;
 
 t_player    *create_player(double x, double y, double size);

@@ -13,6 +13,7 @@ t_player *create_player(double x, double y, double size)
     player->y = y;
     player->jump_force = JUMP_FORCE;
     player->size = size;
+    player->passed_dist = 0;
     return player;
 }
 

@@ -17,7 +17,7 @@ t_lvl *create_lvl(char *name)
         return (NULL);
 
     lvl->nb_obj = 0;
-    lvl->objs[1024];
+    lvl->objs = malloc(1024 * sizeof *lvl->objs);
     lvl->name = name;
     return lvl;
 }
