@@ -13,7 +13,8 @@ int main(void)
     t_lvl *lvl = create_lvl("test");
 
     add_obj(create_obj(screen_pos_x(150), screen_pos_y(400), screen_pos_x(100), screen_pos_y(100)), lvl);
-    add_obj(create_obj(screen_pos_x(350), screen_pos_y(500), screen_pos_x(100), screen_pos_y(100)), lvl);
+    add_obj(create_obj(screen_pos_x(350), screen_pos_y(500), screen_pos_x(100), screen_pos_y(100)), lvl);\
+    add_obj(create_obj(screen_pos_x(450), screen_pos_y(700), screen_pos_x(100), screen_pos_y(100)), lvl);
     while (!WindowShouldClose())
     {
         BeginDrawing();
