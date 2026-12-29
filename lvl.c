@@ -28,6 +28,6 @@ void draw_objs(t_lvl *lvl, t_assets *assets, double camera)
         t_obj *o = lvl->objs[i];
         Rectangle dst = {o->x - camera, o->y, o->w, o->h};
 
-        draw_texture_rect(assets->block, dst, GREEN);
+        draw_texture_rect(assets->block, dst, 0.0f, GREEN);
     }
 }

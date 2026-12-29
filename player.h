@@ -4,10 +4,10 @@
 #include "assets.h"
 #include "screen.h"
 
-# define JUMP_FORCE -20
-# define GRAVITY 1
-# define PLAYER_SPEED 50
-# define PLAYER_SCREEN_X screen_pos_x(50)
+# define JUMP_FORCE -35
+# define GRAVITY 3
+# define PLAYER_SPEED 200
+# define PLAYER_SCREEN_X screen_pos_x(600)
 
 typedef struct s_player
 {
@@ -17,6 +17,9 @@ typedef struct s_player
     double vy;
     double jump_force;
     double size;
+    double angle;
+    double prev_angle;
+    double target_angle;
     double prev_x;
 } t_player;
 
