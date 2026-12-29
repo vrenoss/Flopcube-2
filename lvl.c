@@ -1,4 +1,3 @@
-#include "obj.h"
 #include "lvl.h"
 #include "raylib.h"
 #include <stdlib.h>
@@ -22,13 +21,13 @@ t_lvl *create_lvl(char *name)
     return lvl;
 }
 
-void draw_objs(t_lvl *lvl)
+void draw_objs(t_lvl *lvl, t_player *player)
 {
     size_t  i = 0;
 
     while (i < lvl->nb_obj)
     {
-        DrawRectangle(lvl->objs[i]->x, lvl->objs[i]->y, lvl->objs[i]->h, lvl->objs[i]->w, GREEN);
+        DrawRectangle(lvl->objs[i]->x - player->passed_dist, lvl->objs[i]->y, lvl->objs[i]->h, lvl->objs[i]->w, GREEN);
         i++;
     }    
 }
