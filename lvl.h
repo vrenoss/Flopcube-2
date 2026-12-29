@@ -2,7 +2,7 @@
 #define LVL_H
 
 #include "obj.h"
-#include "player.h"
+#include "assets.h"
 #include <stddef.h>
 
 typedef struct s_lvl
@@ -13,7 +13,7 @@ typedef struct s_lvl
 } t_lvl;
 
 void    add_obj(t_obj *obj, t_lvl *lvl);
-void    draw_objs(t_lvl *lvl, t_player *player);
+void    draw_objs(t_lvl *lvl, t_assets *assets, double camera);
 t_lvl   *create_lvl(char *name);
 
 #endif

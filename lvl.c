@@ -21,13 +21,13 @@ t_lvl *create_lvl(char *name)
     return lvl;
 }
 
-void draw_objs(t_lvl *lvl, t_player *player)
+void draw_objs(t_lvl *lvl, t_assets *assets, double camera)
 {
-    size_t  i = 0;
-
-    while (i < lvl->nb_obj)
+    for (size_t i = 0; i < lvl->nb_obj; i++)
     {
-        DrawRectangle(lvl->objs[i]->x - player->passed_dist, lvl->objs[i]->y, lvl->objs[i]->h, lvl->objs[i]->w, GREEN);
-        i++;
-    }    
+        t_obj *o = lvl->objs[i];
+        Rectangle dst = {o->x - camera, o->y, o->w, o->h};
+
+        draw_texture_rect(assets->block, dst, GREEN);
+    }
 }

@@ -10,8 +10,11 @@ int main(void)
 {
     
     InitWindow(SCREEN_X, SCREEN_Y, "Window");
-    SetTargetFPS(240);
-    t_player *player = create_player(screen_pos_x(50), screen_pos_y(800), screen_pos_x(100));
+    SetTargetFPS(720);
+
+    t_assets assets;
+    load_assets(&assets);
+    t_player *player = create_player(PLAYER_SCREEN_X, screen_pos_y(800), screen_pos_x(100));
     t_lvl *lvl = create_lvl("test");
 
     add_obj(create_obj(screen_pos_x(150), screen_pos_y(700), screen_pos_x(100), screen_pos_y(100)), lvl);
@@ -27,19 +30,24 @@ int main(void)
 
         while (accumulator >= PHYSICS_DT)
         {
+            move_forward(player, screen_pos_x(PLAYER_SPEED) * PHYSICS_DT);
             update_physics(player);
             check_player_input(player);
-            move_forward(player, screen_pos_x(50) * PHYSICS_DT);
             accumulator -= PHYSICS_DT;
         }
+        double alpha = accumulator / PHYSICS_DT;
+        double camera = player->prev_x + (player->x - player->prev_x) * alpha
+            - PLAYER_SCREEN_X;
+
         BeginDrawing();
         ClearBackground(RAYWHITE);
-        draw_objs(lvl, player);
-        draw_player(player, accumulator / PHYSICS_DT);
+        draw_objs(lvl, &assets, camera);
+        draw_player(player, &assets, alpha);
         DrawFPS(10, 10);
         EndDrawing();
     }
 
+    unload_assets(&assets);
     CloseWindow();
     return 0;
 }
