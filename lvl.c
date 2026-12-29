@@ -40,12 +40,7 @@ void draw_objs(t_lvl *lvl, t_assets *assets, double camera)
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
         t_obj *o = lvl->objs[i];
-        Rectangle dst = {o->x - camera, o->y, o->w, o->h};
-
-        if (o->type == OBJ_SPIKE)
-            draw_texture_rect(assets->spike, dst, 0.0f, RED);
-        else
-            draw_texture_rect(assets->block, dst, 0.0f, GREEN);
+        draw_obj(o->type, o->rot, o->x - camera, o->y, o->w, assets);
     }
 }
 

@@ -125,6 +125,7 @@ static void open_editor(t_app *app)
     }
     app->scroll = 0;
     app->tool = OBJ_BLOCK;
+    app->rot = 0;
     app->painting = 0;
     app->message = "";
     app->screen = EDITOR;

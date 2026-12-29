@@ -20,7 +20,7 @@ static void paint(t_app *app, int erase)
 
         if (fabs(o->x - x) < 1 && fabs(o->y - y) < 1)
         {
-            if (!erase && o->type == app->tool)
+            if (!erase && o->type == app->tool && o->rot == app->rot)
                 return ;
             free(o);
             lvl->objs[i] = lvl->objs[--lvl->nb_obj];
@@ -29,10 +29,7 @@ static void paint(t_app *app, int erase)
     }
     if (erase)
         return ;
-    if (app->tool == OBJ_SPIKE)
-        add_obj(create_spike(x, y, b), lvl);
-    else
-        add_obj(create_obj(x, y, b, b), lvl);
+    add_obj(create_obj(x, y, b, app->tool, app->rot), lvl);
 }
 
 static void draw_grid(t_app *app)
@@ -48,6 +45,24 @@ static void draw_grid(t_app *app)
     DrawRectangleLines(PLAYER_SCREEN_X - app->scroll, GROUND_Y - b, b, b, RED);
 }
 
+// barre du bas : un bouton par objet, avec sa texture et la rotation choisie
+static void palette(t_app *app)
+{
+    for (int i = 0; i < OBJ_COUNT; i++)
+    {
+        Rectangle slot = {20 + i * 100, GROUND_Y + 20, 90, 90};
+        int over = CheckCollisionPointRec(GetMousePosition(), slot);
+
+        if (IsKeyPressed(KEY_ONE + i)
+            || (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)))
+            app->tool = i;
+        DrawRectangleRec(slot, over ? SKYBLUE : RAYWHITE);
+        draw_obj(i, app->rot, slot.x + 13, slot.y + 13, 64, &app->assets);
+        if ((int)app->tool == i)
+            DrawRectangleLinesEx(slot, 5, ORANGE);
+    }
+}
+
 void editor_screen(t_app *app)
 {
     if (IsKeyDown(KEY_RIGHT))
@@ -59,12 +74,14 @@ void editor_screen(t_app *app)
         app->scroll = 0;
     draw_grid(app);
     draw_objs(app->lvl, &app->assets, app->scroll);
-    if (button(app, BTN_BLOCK,
-            (Rectangle){10, 10, 150, 50}, "BLOC") || IsKeyPressed(KEY_ONE))
-        app->tool = OBJ_BLOCK;
-    if (button(app, BTN_SPIKE,
-            (Rectangle){170, 10, 150, 50}, "PIQUE") || IsKeyPressed(KEY_TWO))
-        app->tool = OBJ_SPIKE;
+    if (IsKeyPressed(KEY_H))
+        app->hitboxes = !app->hitboxes;
+    if (app->hitboxes)
+        draw_obj_hitboxes(app->lvl, app->scroll);
+    palette(app);
+    // R : tourne d'un quart de tour (Maj + R : dans l'autre sens)
+    if (IsKeyPressed(KEY_R))
+        app->rot = (app->rot + (IsKeyDown(KEY_LEFT_SHIFT) ? 3 : 1)) % 4;
     if (button(app, BTN_SAVE,
             (Rectangle){330, 10, 180, 50}, "SAUVER") || IsKeyPressed(KEY_S))
     {
@@ -72,11 +89,10 @@ void editor_screen(t_app *app)
         app->message = save_lvl(app->lvl, TextFormat(CUSTOM_DIR "/%s.lvl", app->name))
             ? "Sauvegarde OK" : "Echec de la sauvegarde";
     }
-    DrawText(TextFormat("%s - outil : %s  %s", app->name,
-            app->tool == OBJ_BLOCK ? "bloc" : "pique", app->message),
+    DrawText(TextFormat("%s  %s", app->name, app->message),
         530, 15, 20, BLACK);
-    DrawText("clic G/D : poser/effacer  fleches : defiler  "
-        "ENTREE : tester  ECHAP : menu", 530, 42, 18, GRAY);
+    DrawText("clic G/D : poser/effacer  R : tourner  fleches : defiler  "
+        "ENTREE : tester  ECHAP : menu", 530, 42, 16, GRAY);
     // on ne peint qu'apres un nouveau clic fait dans l'editeur
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)
         || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))

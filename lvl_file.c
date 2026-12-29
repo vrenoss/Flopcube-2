@@ -10,6 +10,7 @@
 ** Format .lvl binaire, little-endian :
 **   "FCLV" | version u16 | nombre d'objets u32 | CRC32 des objets u32
 **   puis 4 octets par objet : colonne u16 | ligne u8 (0 = sol) | type u8
+**   octet type : 6 bits de type, puis 2 bits de rotation (poids forts)
 */
 #define VERSION 1
 #define HEADER 14
@@ -68,10 +69,10 @@ t_lvl *load_lvl(const char *path)
         double x = get(data + i * 4, 2) * b;
         double y = GROUND_Y - (data[i * 4 + 2] + 1) * b;
 
-        if (data[i * 4 + 3] == OBJ_SPIKE)
-            add_obj(create_spike(x, y, b), lvl);
-        else
-            add_obj(create_obj(x, y, b, b), lvl);
+        int code = data[i * 4 + 3] & 0x3F;
+        t_type type = code < OBJ_COUNT ? code : OBJ_BLOCK;
+
+        add_obj(create_obj(x, y, b, type, data[i * 4 + 3] >> 6), lvl);
     }
 end:
     free(data);
@@ -98,7 +99,7 @@ int save_lvl(const t_lvl *lvl, const char *path)
 
         put(data + i * 4, (uint32_t)lround(o->x / b), 2);
         data[i * 4 + 2] = (uint8_t)(lround((GROUND_Y - o->y) / b) - 1);
-        data[i * 4 + 3] = o->type;
+        data[i * 4 + 3] = o->type | (o->rot << 6);
     }
     put(head + 4, VERSION, 2);
     put(head + 6, lvl->nb_obj, 4);

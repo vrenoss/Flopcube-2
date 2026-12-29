@@ -10,12 +10,18 @@ typedef enum e_btn
     BTN_OFFICIAL, BTN_CUSTOM, BTN_COUNT
 } t_btn;
 
+typedef enum e_tex
+{
+    TEX_BLOCK1, TEX_BLOCK2, TEX_BLOCK3, TEX_BLOCK4, TEX_BLOCK5, TEX_BLOCK6, TEX_BLOCK7, TEX_BLOCK8, TEX_SPIKE, TEX_SLAB, TEX_COUNT
+} t_tex;
+
 typedef struct s_assets
 {
     Texture2D player;
     Texture2D block;
     Texture2D spike;
     Texture2D buttons[BTN_COUNT];
+    Texture2D objs[TEX_COUNT];
 } t_assets;
 
 void    load_assets(t_assets *assets);

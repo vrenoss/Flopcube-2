@@ -1,0 +1,331 @@
+diff --git a/app.h b/app.h
+index c9ba9a8..e6e930e 100644
+--- a/app.h
++++ b/app.h
+@@ -25,6 +25,7 @@ typedef struct s_app
+     double      accumulator;
+     double      scroll;         // defilement de l'editeur et de la liste
+     t_type      tool;
++    int         rot;            // rotation de l'objet a poser
+     int         painting;
+     int         custom;         // onglet affiche dans PLAY
+     int         hitboxes;
+diff --git a/collision.c b/collision.c
+index 9858437..d006000 100644
+--- a/collision.c
++++ b/collision.c
+@@ -16,10 +16,7 @@ static Rectangle player_blue(t_player *p)
+ 
+ static Rectangle obj_box(t_obj *o)
+ {
+-    if (o->type == OBJ_SPIKE)
+-        return (Rectangle){o->x + o->w * 0.4, o->y + o->h * 0.3,
+-            o->w * 0.2, o->h * 0.4};
+-    return (Rectangle){o->x, o->y, o->w, o->h};
++    return obj_rect(o->x, o->y, o->w, obj_def(o->type)->hit, o->rot);
+ }
+ 
+ void check_collisions(t_player *p, t_lvl *lvl)
+@@ -31,7 +28,7 @@ void check_collisions(t_player *p, t_lvl *lvl)
+         t_obj *o = lvl->objs[i];
+         Rectangle box = obj_box(o);
+ 
+-        if (o->type == OBJ_SPIKE)
++        if (obj_def(o->type)->deadly)
+         {
+             if (CheckCollisionRecs(player_red(p), box))
+             {
+@@ -45,12 +42,12 @@ void check_collisions(t_player *p, t_lvl *lvl)
+             kill_player(p);
+             return ;
+         }
+-        double depth = p->y + p->size - o->y;
++        double depth = p->y + p->size - box.y;
+ 
+-        if (p->vy >= 0 && p->x < o->x + o->w && p->x + p->size > o->x
++        if (p->vy >= 0 && p->x < box.x + box.width && p->x + p->size > box.x
+             && depth >= -0.01 && depth <= margin)
+         {
+-            p->y = o->y - p->size;
++            p->y = box.y - p->size;
+             p->vy = 0;
+             p->on_ground = 1;
+         }
+@@ -69,7 +66,7 @@ void draw_hitboxes(t_player *p, t_lvl *lvl, double alpha)
+         t_obj *o = lvl->objs[i];
+ 
+         DrawRectangleLinesEx(obj_box(o), 2,
+-            o->type == OBJ_SPIKE ? RED : BLUE);
++            obj_def(o->type)->deadly ? RED : BLUE);
+     }
+     DrawRectangleLinesEx(player_red(&shown), 2, RED);
+     DrawRectangleLinesEx(player_blue(&shown), 2, BLUE);
+diff --git a/editor.c b/editor.c
+index 8312524..6fed7a6 100644
+--- a/editor.c
++++ b/editor.c
+@@ -20,7 +20,7 @@ static void paint(t_app *app, int erase)
+ 
+         if (fabs(o->x - x) < 1 && fabs(o->y - y) < 1)
+         {
+-            if (!erase && o->type == app->tool)
++            if (!erase && o->type == app->tool && o->rot == app->rot)
+                 return ;
+             free(o);
+             lvl->objs[i] = lvl->objs[--lvl->nb_obj];
+@@ -29,10 +29,7 @@ static void paint(t_app *app, int erase)
+     }
+     if (erase)
+         return ;
+-    if (app->tool == OBJ_SPIKE)
+-        add_obj(create_spike(x, y, b), lvl);
+-    else
+-        add_obj(create_obj(x, y, b, b), lvl);
++    add_obj(create_obj(x, y, b, app->tool, app->rot), lvl);
+ }
+ 
+ static void draw_grid(t_app *app)
+@@ -48,6 +45,24 @@ static void draw_grid(t_app *app)
+     DrawRectangleLines(PLAYER_SCREEN_X - app->scroll, GROUND_Y - b, b, b, RED);
+ }
+ 
++// barre du bas : un bouton par objet, avec sa texture et la rotation choisie
++static void palette(t_app *app)
++{
++    for (int i = 0; i < OBJ_COUNT; i++)
++    {
++        Rectangle slot = {20 + i * 100, GROUND_Y + 20, 90, 90};
++        int over = CheckCollisionPointRec(GetMousePosition(), slot);
++
++        if (IsKeyPressed(KEY_ONE + i)
++            || (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)))
++            app->tool = i;
++        DrawRectangleRec(slot, over ? SKYBLUE : RAYWHITE);
++        draw_obj(i, app->rot, slot.x + 13, slot.y + 13, 64, &app->assets);
++        if ((int)app->tool == i)
++            DrawRectangleLinesEx(slot, 5, ORANGE);
++    }
++}
++
+ void editor_screen(t_app *app)
+ {
+     if (IsKeyDown(KEY_RIGHT))
+@@ -59,12 +74,10 @@ void editor_screen(t_app *app)
+         app->scroll = 0;
+     draw_grid(app);
+     draw_objs(app->lvl, &app->assets, app->scroll);
+-    if (button(app, BTN_BLOCK,
+-            (Rectangle){10, 10, 150, 50}, "BLOC") || IsKeyPressed(KEY_ONE))
+-        app->tool = OBJ_BLOCK;
+-    if (button(app, BTN_SPIKE,
+-            (Rectangle){170, 10, 150, 50}, "PIQUE") || IsKeyPressed(KEY_TWO))
+-        app->tool = OBJ_SPIKE;
++    palette(app);
++    // R : tourne d'un quart de tour (Maj + R : dans l'autre sens)
++    if (IsKeyPressed(KEY_R))
++        app->rot = (app->rot + (IsKeyDown(KEY_LEFT_SHIFT) ? 3 : 1)) % 4;
+     if (button(app, BTN_SAVE,
+             (Rectangle){330, 10, 180, 50}, "SAUVER") || IsKeyPressed(KEY_S))
+     {
+@@ -72,11 +85,10 @@ void editor_screen(t_app *app)
+         app->message = save_lvl(app->lvl, TextFormat(CUSTOM_DIR "/%s.lvl", app->name))
+             ? "Sauvegarde OK" : "Echec de la sauvegarde";
+     }
+-    DrawText(TextFormat("%s - outil : %s  %s", app->name,
+-            app->tool == OBJ_BLOCK ? "bloc" : "pique", app->message),
++    DrawText(TextFormat("%s  %s", app->name, app->message),
+         530, 15, 20, BLACK);
+-    DrawText("clic G/D : poser/effacer  fleches : defiler  "
+-        "ENTREE : tester  ECHAP : menu", 530, 42, 18, GRAY);
++    DrawText("clic G/D : poser/effacer  R : tourner  fleches : defiler  "
++        "ENTREE : tester  ECHAP : menu", 530, 42, 16, GRAY);
+     // on ne peint qu'apres un nouveau clic fait dans l'editeur
+     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)
+         || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+diff --git a/lvl.c b/lvl.c
+index ee66467..8018da1 100644
+--- a/lvl.c
++++ b/lvl.c
+@@ -40,12 +40,7 @@ void draw_objs(t_lvl *lvl, t_assets *assets, double camera)
+     for (size_t i = 0; i < lvl->nb_obj; i++)
+     {
+         t_obj *o = lvl->objs[i];
+-        Rectangle dst = {o->x - camera, o->y, o->w, o->h};
+-
+-        if (o->type == OBJ_SPIKE)
+-            draw_texture_rect(assets->spike, dst, 0.0f, RED);
+-        else
+-            draw_texture_rect(assets->block, dst, 0.0f, GREEN);
++        draw_obj(o->type, o->rot, o->x - camera, o->y, o->w, assets);
+     }
+ }
+ 
+diff --git a/lvl_file.c b/lvl_file.c
+index 276b20f..d3b5209 100644
+--- a/lvl_file.c
++++ b/lvl_file.c
+@@ -10,6 +10,7 @@
+ ** Format .lvl binaire, little-endian :
+ **   "FCLV" | version u16 | nombre d'objets u32 | CRC32 des objets u32
+ **   puis 4 octets par objet : colonne u16 | ligne u8 (0 = sol) | type u8
++**   octet type : 6 bits de type, puis 2 bits de rotation (poids forts)
+ */
+ #define VERSION 1
+ #define HEADER 14
+@@ -68,10 +69,10 @@ t_lvl *load_lvl(const char *path)
+         double x = get(data + i * 4, 2) * b;
+         double y = GROUND_Y - (data[i * 4 + 2] + 1) * b;
+ 
+-        if (data[i * 4 + 3] == OBJ_SPIKE)
+-            add_obj(create_spike(x, y, b), lvl);
+-        else
+-            add_obj(create_obj(x, y, b, b), lvl);
++        int code = data[i * 4 + 3] & 0x3F;
++        t_type type = code < OBJ_COUNT ? code : OBJ_BLOCK;
++
++        add_obj(create_obj(x, y, b, type, data[i * 4 + 3] >> 6), lvl);
+     }
+ end:
+     free(data);
+@@ -98,7 +99,7 @@ int save_lvl(const t_lvl *lvl, const char *path)
+ 
+         put(data + i * 4, (uint32_t)lround(o->x / b), 2);
+         data[i * 4 + 2] = (uint8_t)(lround((GROUND_Y - o->y) / b) - 1);
+-        data[i * 4 + 3] = o->type;
++        data[i * 4 + 3] = o->type | (o->rot << 6);
+     }
+     put(head + 4, VERSION, 2);
+     put(head + 6, lvl->nb_obj, 4);
+diff --git a/menu.c b/menu.c
+index b13af13..26e01c6 100644
+--- a/menu.c
++++ b/menu.c
+@@ -125,6 +125,7 @@ static void open_editor(t_app *app)
+     }
+     app->scroll = 0;
+     app->tool = OBJ_BLOCK;
++    app->rot = 0;
+     app->painting = 0;
+     app->message = "";
+     app->screen = EDITOR;
+diff --git a/obj.c b/obj.c
+index a0d6984..67a2cd0 100644
+--- a/obj.c
++++ b/obj.c
+@@ -1,22 +1,55 @@
+ #include "obj.h"
+ #include <stdlib.h>
+ 
+-t_obj *create_obj(double x, double y, double w, double h)
++// img et hit : x, y, largeur, hauteur en fraction d'une case
++static const t_def g_defs[OBJ_COUNT] = {
++    [OBJ_BLOCK] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}},
++    [OBJ_SPIKE] = {"pique", 1, {0, 0, 1, 1}, {0.4, 0.3, 0.2, 0.4}},
++    [OBJ_SLAB] = {"demi-bloc", 0, {0, 0.5, 1, 0.5}, {0, 0.5, 1, 0.5}},
++    [OBJ_SPIKE_SMALL] = {"petit pique", 1,
++        {0, 0.5, 1, 0.5}, {0.4, 0.65, 0.2, 0.2}},
++};
++
++const t_def *obj_def(t_type type)
+ {
+-    t_obj *obj = malloc(sizeof(t_obj));
++    return &g_defs[type];
++}
+ 
+-    obj->x = x;
+-    obj->y = y;
+-    obj->w = w;
+-    obj->h = h;
+-    obj->type = OBJ_BLOCK;
+-    return obj;
++// place une partie (en fractions de case) dans la case, apres rotation
++Rectangle obj_rect(double x, double y, double size, Rectangle part, int rot)
++{
++    for (int i = 0; i < rot; i++)
++        part = (Rectangle){1 - part.y - part.height, part.x,
++            part.height, part.width};
++    return (Rectangle){x + part.x * size, y + part.y * size,
++        part.width * size, part.height * size};
+ }
+ 
+-t_obj *create_spike(double x, double y, double size)
++void draw_obj(t_type type, int rot, double x, double y, double size,
++    t_assets *assets)
+ {
+-    t_obj *obj = create_obj(x, y, size, size);
++    const t_def *d = obj_def(type);
++    Rectangle r = obj_rect(x, y, size, d->img, rot);
++    // meme centre, mais taille d'avant rotation : la texture tourne ensuite
++    double w = d->img.width * size;
++    double h = d->img.height * size;
++    Rectangle dst = {r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h};
+ 
+-    obj->type = OBJ_SPIKE;
++    draw_texture_rect(d->deadly ? assets->spike : assets->block, dst,
++        rot * 90.0f, d->deadly ? RED : GREEN);
++}
++
++t_obj *create_obj(double x, double y, double size, t_type type, int rot)
++{
++    t_obj *obj = malloc(sizeof(t_obj));
++
++    if (!obj)
++        return NULL;
++    obj->x = x;
++    obj->y = y;
++    obj->w = size;
++    obj->h = size;
++    obj->type = type;
++    obj->rot = rot;
+     return obj;
+-}
+\ No newline at end of file
++}
+diff --git a/obj.h b/obj.h
+index 0dbdcb0..5a32583 100644
+--- a/obj.h
++++ b/obj.h
+@@ -1,10 +1,16 @@
+ #ifndef OBJ_H
+ #define OBJ_H
+ 
++#include "raylib.h"
++#include "assets.h"
++
+ typedef enum e_type
+ {
+     OBJ_BLOCK,
+-    OBJ_SPIKE
++    OBJ_SPIKE,
++    OBJ_SLAB,
++    OBJ_SPIKE_SMALL,
++    OBJ_COUNT
+ } t_type;
+ 
+ typedef struct s_obj
+@@ -14,9 +20,21 @@ typedef struct s_obj
+     double w;
+     double h;
+     t_type type;
++    int rot;    // quarts de tour, sens horaire (0 a 3)
+ } t_obj;
+ 
+-t_obj   *create_obj(double x, double y, double w, double h);
+-t_obj   *create_spike(double x, double y, double size);
++typedef struct s_def
++{
++    const char  *name;
++    int         deadly;
++    Rectangle   img;
++    Rectangle   hit;
++} t_def;
++
++const t_def *obj_def(t_type type);
++Rectangle   obj_rect(double x, double y, double size, Rectangle part, int rot);
++void        draw_obj(t_type type, int rot, double x, double y, double size,
++                t_assets *assets);
++t_obj       *create_obj(double x, double y, double size, t_type type, int rot);
+ 
+-#endif
+\ No newline at end of file
++#endif

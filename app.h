@@ -25,6 +25,7 @@ typedef struct s_app
     double      accumulator;
     double      scroll;         // defilement de l'editeur et de la liste
     t_type      tool;
+    int         rot;            // rotation de l'objet a poser
     int         painting;
     int         custom;         // onglet affiche dans PLAY
     int         hitboxes;
