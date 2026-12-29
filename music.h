@@ -1,0 +1,12 @@
+#ifndef MUSIC_H
+#define MUSIC_H
+
+# define MUSIC_DIR "assets/musics"
+# define MUSIC_NAME 64
+
+void    music_start(const char *name);
+void    music_stop(void);
+void    music_update(void);
+void    music_next(char *name, int step);
+
+#endif

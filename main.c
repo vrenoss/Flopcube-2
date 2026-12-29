@@ -20,10 +20,11 @@ int main(void)
 {
     InitWindow(SCREEN_X, SCREEN_Y, "Flopcube");
     load_font();
+    InitAudioDevice();
     SetExitKey(KEY_NULL); // ECHAP sert a revenir en arriere
     SetTargetFPS(720);
 
-    t_app app = {.screen = MENU, .message = "", .zoom = 1.0f};
+    t_app app = {.screen = MENU, .message = ""};
     // le jeu est dessine en 1280x720, puis agrandi a la taille de la fenetre
     RenderTexture2D canvas = LoadRenderTexture(SCREEN_X, SCREEN_Y);
 
@@ -32,8 +33,20 @@ int main(void)
     load_assets(&app.assets);
     app.player = create_player(PLAYER_SCREEN_X,
         GROUND_Y - screen_pos_y(100), screen_pos_y(100));
-    while (!WindowShouldClose() && app.screen != QUIT)
+    while (app.screen != QUIT)
     {
+        // croix de la fenetre : on previent si le niveau n'est pas sauvegarde
+        if (WindowShouldClose())
+        {
+            int editing = app.screen == EDITOR
+                || (app.screen == PLAY && app.back == EDITOR);
+
+            if (!editing || !editor_unsaved(&app))
+                break ;
+            app.screen = EDITOR;
+            app.confirm = 1;
+            app.quit_after = 1;
+        }
         if (!keys_capturing() && action_pressed(ACT_FULLSCREEN))
             ToggleBorderlessWindowed();
 
@@ -51,6 +64,10 @@ int main(void)
         BeginTextureMode(canvas);
         ClearBackground(DARK_BG);
         draw_screen(&app);
+        // la musique ne joue que pendant la partie
+        if (app.screen != PLAY)
+            music_stop();
+        music_update();
         EndTextureMode();
         BeginDrawing();
         ClearBackground(BLACK);
@@ -65,6 +82,8 @@ int main(void)
     unload_assets(&app.assets);
     UnloadRenderTexture(canvas);
     unload_font();
+    music_stop();
+    CloseAudioDevice();
     CloseWindow();
     return 0;
 }

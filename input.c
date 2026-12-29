@@ -16,6 +16,6 @@ void read_jump(t_player *player)
 
 void check_player_input(t_player *player)
 {
-    if (action_down(ACT_JUMP))
+    if (player->held)
         player_jump(player);
 }

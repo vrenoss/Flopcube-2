@@ -14,12 +14,22 @@ typedef enum e_tex
 {
     TEX_BLOCK1, TEX_BLOCK2, TEX_BLOCK3, TEX_BLOCK4, TEX_BLOCK5, TEX_BLOCK6, TEX_BLOCK7, TEX_BLOCK8, TEX_SPIKE, TEX_SLAB,
     TEX_PAD_YELLOW, TEX_PAD_BLUE, TEX_ORB_YELLOW, TEX_ORB_BLUE,
-    TEX_PORTAL_INVERT, TEX_PORTAL_NORMAL, TEX_COUNT
+    TEX_PORTAL_INVERT, TEX_PORTAL_NORMAL,
+    TEX_PORTAL_CUBE, TEX_PORTAL_SHIP, TEX_PORTAL_BALL, TEX_PORTAL_WAVE,
+    TEX_PORTAL_UFO,
+    TEX_COUNT
 } t_tex;
 
 typedef struct s_assets
 {
     Texture2D player;
+    // images facultatives : sans fichier, le jeu dessine des formes
+    Texture2D ship;
+    Texture2D ball;
+    Texture2D wave;
+    Texture2D ufo;
+    Texture2D bg;
+    Texture2D ground;
     Texture2D block;
     Texture2D spike;
     Texture2D buttons[BTN_COUNT];

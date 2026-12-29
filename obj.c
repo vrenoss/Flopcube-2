@@ -25,6 +25,16 @@ static const t_def g_defs[OBJ_COUNT] = {
         {0.15, -2, 0.7, 3}, TEX_PORTAL_INVERT, KIND_PORTAL_INVERT},
     [OBJ_PORTAL_NORMAL] = {"portail normal", 0, {0, -2, 1, 3},
         {0.15, -2, 0.7, 3}, TEX_PORTAL_NORMAL, KIND_PORTAL_NORMAL},
+    [OBJ_PORTAL_CUBE] = {"portail cube", 0, {0, -2, 1, 3},
+        {0.15, -2, 0.7, 3}, TEX_PORTAL_CUBE, KIND_PORTAL_CUBE},
+    [OBJ_PORTAL_SHIP] = {"portail ship", 0, {0, -2, 1, 3},
+        {0.15, -2, 0.7, 3}, TEX_PORTAL_SHIP, KIND_PORTAL_SHIP},
+    [OBJ_PORTAL_BALL] = {"portail ball", 0, {0, -2, 1, 3},
+        {0.15, -2, 0.7, 3}, TEX_PORTAL_BALL, KIND_PORTAL_BALL},
+    [OBJ_PORTAL_WAVE] = {"portail wave", 0, {0, -2, 1, 3},
+        {0.15, -2, 0.7, 3}, TEX_PORTAL_WAVE, KIND_PORTAL_WAVE},
+    [OBJ_PORTAL_UFO] = {"portail ufo", 0, {0, -2, 1, 3},
+        {0.15, -2, 0.7, 3}, TEX_PORTAL_UFO, KIND_PORTAL_UFO},
 };
 
 const t_def *obj_def(t_type type)
@@ -52,6 +62,16 @@ void draw_obj(t_type type, int rot, double x, double y, double size,
     double h = d->img.height * size;
     Rectangle dst = {r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h};
 
+    // sans portal_ufo.png : un anneau orange dessine par le code
+    if (d->kind == KIND_PORTAL_UFO && !assets->objs[d->tex].id)
+    {
+        DrawEllipseLines(dst.x + w / 2, dst.y + h / 2, w * 0.4f, h * 0.48f,
+            ORANGE);
+        DrawEllipseLines(dst.x + w / 2, dst.y + h / 2, w * 0.32f, h * 0.44f,
+            ORANGE);
+        DrawCircle(dst.x + w / 2, dst.y + h / 2, w * 0.15f, ORANGE);
+        return ;
+    }
     draw_texture_rect(assets->objs[d->tex], dst,
         rot * 90.0f, d->deadly ? RED : GREEN);
 }

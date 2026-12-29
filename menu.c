@@ -171,6 +171,8 @@ static void open_editor(t_app *app)
     app->message = "";
     app->screen = EDITOR;
     app->scroll_y = 0;
+    app->saved_hash = lvl_hash(app->lvl);
+    app->confirm = 0;
 }
 
 void naming_screen(t_app *app)

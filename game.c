@@ -17,6 +17,8 @@ void start_play(t_app *app, t_screen back)
     app->back = back;
     app->painting = 0;
     app->screen = PLAY;
+    reset_camera(app);
+    music_start(app->lvl->music);
 }
 
 // vrai quand le joueur a depasse le dernier objet
@@ -47,6 +49,8 @@ void play_screen(t_app *app)
             {
                 reset_player(p);
                 reset_objs(app->lvl);
+                reset_camera(app);
+                music_start(app->lvl->music);
             }
             app->accumulator -= PHYSICS_DT;   // "accumulator" dans main.c
             continue ;
@@ -55,6 +59,9 @@ void play_screen(t_app *app)
         update_physics(p);
         read_jump(p);
         check_collisions(p, app->lvl);
+        // comme dans GD, la musique se coupe a la mort
+        if (p->dead)
+            music_stop();
         update_rotation(p);
         check_player_input(p);
         app->accumulator -= PHYSICS_DT;
@@ -64,17 +71,12 @@ void play_screen(t_app *app)
     if (action_pressed(ACT_HITBOX))
         app->hitboxes = !app->hitboxes;
     double player_y = p->prev_y + (p->y - p->prev_y) * alpha;
-    // la camera monte si le joueur s'approche du haut de l'ecran
-    double cam_y = player_y + (GROUND_Y - 200) / app->zoom;
-    Camera2D camera = {
-        .offset = {PLAYER_SCREEN_X, GROUND_Y},
-        .target = {player_x, cam_y < GROUND_Y ? cam_y : GROUND_Y},
-        .zoom = app->zoom
-    };
+    Camera2D camera = play_camera(app, player_x, player_y, frame_time);
 
+    DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, app->lvl->bg);
+    draw_background(app, player_x);
     BeginMode2D(camera);
-    DrawRectangle(player_x - 2 * SCREEN_X, GROUND_Y,
-        4 * SCREEN_X, SCREEN_Y, YELLOW_UI);
+    draw_bounds(app, player_x);
     draw_objs(app->lvl, &app->assets, 0);
     draw_player(p, &app->assets, alpha);
     if (app->hitboxes)

@@ -39,7 +39,11 @@ typedef struct s_app
     Vector2     select_start;   // coin de la zone, en coordonnees du niveau
     int         custom;         // onglet affiche dans PLAY
     int         hitboxes;
-    float       zoom;
+    double      cam_y;          // hauteur de la camera en jeu
+    double      cam_goal;
+    unsigned long long saved_hash; // niveau tel que sauvegarde
+    int         confirm;        // fenetre "non sauvegarde" ouverte
+    int         quit_after;     // on voulait fermer le jeu
     int         res;            // resolution choisie
 } t_app;
 
@@ -48,8 +52,13 @@ void    menu_screen(t_app *app);
 void    select_screen(t_app *app);
 void    naming_screen(t_app *app);
 void    editor_screen(t_app *app);
+int     editor_unsaved(t_app *app);
 void    play_screen(t_app *app);
 void    keys_screen(t_app *app);
 void    start_play(t_app *app, t_screen back);
+void    reset_camera(t_app *app);
+Camera2D play_camera(t_app *app, double player_x, double player_y, double dt);
+void    draw_background(t_app *app, double player_x);
+void    draw_bounds(t_app *app, double player_x);
 
 #endif

@@ -158,8 +158,35 @@ static void move_view(t_app *app)
         app->scroll_y = 250 * screen_pos_y(100);
 }
 
+// efface l'objet du dessus sous la souris, un seul par case et par clic
+static void erase(t_app *app, Vector2 mouse, double x, double y)
+{
+    static double last_x;
+    static double last_y;
+    t_lvl *lvl = app->lvl;
+
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && x == last_x && y == last_y)
+        return ;
+    last_x = x;
+    last_y = y;
+    for (size_t i = lvl->nb_obj; i-- > 0;)
+    {
+        t_obj *o = lvl->objs[i];
+
+        // l'objet sous la souris, meme decale
+        if (!CheckCollisionPointRec(mouse, (Rectangle){o->x, o->y, o->w, o->h}))
+            continue ;
+        free(o);
+        // on garde l'ordre : il donne l'ordre d'affichage
+        for (size_t j = i + 1; j < lvl->nb_obj; j++)
+            lvl->objs[j - 1] = lvl->objs[j];
+        lvl->nb_obj--;
+        return ;
+    }
+}
+
 // pose ou efface un objet dans la case sous la souris
-static void paint(t_app *app, int erase)
+static void paint(t_app *app, int erasing)
 {
     Vector2 mouse = mouse_world(app);
     double b = screen_pos_x(100);
@@ -171,25 +198,42 @@ static void paint(t_app *app, int erase)
 
     if (col < 0 || col > 6000 || row < 0 || row > 255 || !mouse_on_grid())
         return ;
+    if (erasing)
+    {
+        erase(app, mouse, x, y);
+        return ;
+    }
+    // on empile ; seul un objet identique dans la case est ignore
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
         t_obj *o = lvl->objs[i];
 
-        // effacer : l'objet sous la souris, meme decale. poser : meme case
-        if (erase ? CheckCollisionPointRec(mouse,
-                (Rectangle){o->x, o->y, o->w, o->h})
-            : fabs(o->x - x) < 1 && fabs(o->y - y) < 1)
-        {
-            if (!erase && o->type == app->tool && o->rot == app->rot)
-                return ;
-            free(o);
-            lvl->objs[i] = lvl->objs[--lvl->nb_obj];
-            break ;
-        }
+        if (fabs(o->x - x) < 1 && fabs(o->y - y) < 1
+            && o->type == app->tool && o->rot == app->rot)
+            return ;
     }
-    if (erase)
-        return ;
     add_obj(create_obj(x, y, b, app->tool, app->rot), lvl);
+}
+
+// montre le sol et le plafond que donnera chaque portail de mode
+static void draw_bands(t_app *app)
+{
+    double b = screen_pos_x(100);
+
+    for (size_t i = 0; i < app->lvl->nb_obj; i++)
+    {
+        t_obj *o = app->lvl->objs[i];
+        t_kind kind = obj_def(o->type)->kind;
+        double low;
+        double high;
+
+        if (kind <= KIND_PORTAL_CUBE)
+            continue ;
+        mode_band(MODE_CUBE + (kind - KIND_PORTAL_CUBE), o->y - b / 2, b,
+            &low, &high);
+        DrawRectangle(o->x, low, 12 * b, 3, Fade(YELLOW_UI, 0.7f));
+        DrawRectangle(o->x, high, 12 * b, 3, Fade(YELLOW_UI, 0.7f));
+    }
 }
 
 // dessine en coordonnees du niveau (a l'interieur de BeginMode2D)
@@ -214,6 +258,7 @@ static void draw_level(t_app *app)
 
     BeginMode2D(camera);
     draw_grid(app);
+    draw_bands(app);
     draw_objs(app->lvl, &app->assets, 0);
     if (app->hitboxes)
         draw_obj_hitboxes(app->lvl, 0);
@@ -241,22 +286,115 @@ static void palette(t_app *app)
 {
     for (int i = 0; i < OBJ_COUNT; i++)
     {
-        Rectangle slot = {12 + i * 74, GROUND_Y + 30, 70, 70};
+        Rectangle slot = {12 + (i % 11) * 62,
+            GROUND_Y + 6 + (i / 11) * 62, 58, 58};
         int over = CheckCollisionPointRec(GetMousePosition(), slot);
 
         if ((i < 9 && IsKeyPressed(KEY_ONE + i))
             || (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)))
             app->tool = i;
         DrawRectangleRec(slot, over ? YELLOW_HOVER : DARK_BG);
-        if (obj_def(i)->img.height > 1)
+        // portail sans image : draw_obj sait le dessiner lui-meme
+        if (obj_def(i)->img.height > 1
+            && !app->assets.objs[obj_def(i)->tex].id)
+            draw_obj(i, 0, slot.x + 20, slot.y + 38, 18, &app->assets);
+        else if (obj_def(i)->img.height > 1)
             draw_texture_rect(app->assets.objs[obj_def(i)->tex],
-                (Rectangle){slot.x + 24, slot.y + 4, 22, 62},
+                (Rectangle){slot.x + 20, slot.y + 3, 18, 52},
                 0, GREEN);
         else
-            draw_obj(i, app->rot, slot.x + 13, slot.y + 13, 44, &app->assets);
+            draw_obj(i, app->rot, slot.x + 10, slot.y + 10, 38, &app->assets);
         if ((int)app->tool == i)
             DrawRectangleLinesEx(slot, 5, ORANGE);
     }
+}
+
+int editor_unsaved(t_app *app)
+{
+    return (lvl_hash(app->lvl) != app->saved_hash);
+}
+
+static int save_level(t_app *app)
+{
+    MakeDirectory(CUSTOM_DIR);
+    if (!save_lvl(app->lvl, TextFormat(CUSTOM_DIR "/%s.lvl", app->name)))
+    {
+        app->message = "Echec de la sauvegarde";
+        return (0);
+    }
+    app->message = "Sauvegarde OK";
+    app->saved_hash = lvl_hash(app->lvl);
+    return (1);
+}
+
+static void leave_editor(t_app *app)
+{
+    app->confirm = 0;
+    app->screen = app->quit_after ? QUIT : MENU;
+}
+
+static void confirm_box(t_app *app)
+{
+    const char *text = "Niveau non sauvegarde !";
+
+    DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.7f));
+    text_draw(text, (SCREEN_X - text_width(text, 40)) / 2, 200, 40, ORANGE);
+    if (button(app, BTN_LEVEL, (Rectangle){390, 290, 500, 60},
+            "Sauvegarder et quitter"))
+    {
+        if (save_level(app))
+            leave_editor(app);
+        else
+            app->confirm = 0;
+    }
+    else if (button(app, BTN_LEVEL, (Rectangle){390, 370, 500, 60},
+            "Quitter sans sauvegarder"))
+        leave_editor(app);
+    else if (button(app, BTN_LEVEL, (Rectangle){390, 450, 500, 60}, "Annuler")
+        || IsKeyPressed(KEY_ESCAPE))
+        app->confirm = 0;
+}
+
+// 1 au clic gauche, -1 au clic droit, 0 sinon
+static int choice(Rectangle r, const char *label)
+{
+    int over = CheckCollisionPointRec(GetMousePosition(), r);
+
+    DrawRectangleRec(r, over ? YELLOW_HOVER : YELLOW_UI);
+    BeginScissorMode(r.x, r.y, r.width, r.height);
+    text_draw(label, r.x + 8, r.y + (r.height - 18) / 2, 18, BLACK);
+    EndScissorMode();
+    if (!over)
+        return (0);
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+        return (1);
+    return (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) ? -1 : 0);
+}
+
+// couleur du fond et musique du niveau
+static void level_options(t_app *app)
+{
+    static const Color colors[] = {
+        {0x1A, 0x1A, 0x2E, 255}, {0x28, 0x7D, 0xFF, 255},
+        {0x7B, 0x2F, 0xF7, 255}, {0xE9, 0x3C, 0xAC, 255},
+        {0xE5, 0x39, 0x35, 255}, {0xF5, 0x7C, 0x00, 255},
+        {0x2E, 0x9E, 0x44, 255}, {0x00, 0x97, 0xA7, 255},
+        {0x00, 0x00, 0x00, 255}
+    };
+    int count = sizeof colors / sizeof colors[0];
+    int current = 0;
+    int step = choice((Rectangle){10, 10, 100, 50}, "Fond");
+
+    for (int i = 0; i < count; i++)
+        if (ColorToInt(colors[i]) == ColorToInt(app->lvl->bg))
+            current = i;
+    if (step)
+        app->lvl->bg = colors[(current + step + count) % count];
+    DrawRectangle(70, 20, 30, 30, app->lvl->bg);
+    step = choice((Rectangle){115, 10, 205, 50}, app->lvl->music[0]
+        ? GetFileNameWithoutExt(app->lvl->music) : "Aucune musique");
+    if (step)
+        music_next(app->lvl->music, step);
 }
 
 void editor_screen(t_app *app)
@@ -264,11 +402,23 @@ void editor_screen(t_app *app)
     int shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
     int selected = count_selected(app->lvl);
 
+    // fenetre ouverte : le niveau est affiche mais plus modifiable
+    if (app->confirm)
+    {
+        DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, app->lvl->bg);
+        draw_level(app);
+        app->painting = 0;
+        app->selecting = 0;
+        confirm_box(app);
+        return ;
+    }
     move_view(app);
+    DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, app->lvl->bg);
     if (action_pressed(ACT_HITBOX))
         app->hitboxes = !app->hitboxes;
     draw_level(app);
     palette(app);
+    level_options(app);
     // R : tourne la selection, ou a defaut l'objet a poser
     if (action_pressed(ACT_ROTATE))
     {
@@ -296,11 +446,7 @@ void editor_screen(t_app *app)
     if (button(app, BTN_SAVE,
             (Rectangle){330, 10, 180, 50}, "SAUVER") || action_pressed(ACT_SAVE)
         || (ctrl && IsKeyPressed(KEY_S)))
-    {
-        MakeDirectory(CUSTOM_DIR);
-        app->message = save_lvl(app->lvl, TextFormat(CUSTOM_DIR "/%s.lvl", app->name))
-            ? "Sauvegarde OK" : "Echec de la sauvegarde";
-    }
+        save_level(app);
     DrawText(TextFormat("%s  %s", app->name, app->message),
         530, 10, 20, BLACK);
     DrawText("clic G/D : poser/effacer  Maj : selectionner  "
@@ -341,6 +487,11 @@ void editor_screen(t_app *app)
     {
         if (selected)
             clear_selection(app->lvl);
+        else if (editor_unsaved(app))
+        {
+            app->confirm = 1;
+            app->quit_after = 0;
+        }
         else
             app->screen = MENU;
     }
