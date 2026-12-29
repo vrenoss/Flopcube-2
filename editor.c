@@ -7,7 +7,7 @@ static Vector2 mouse_world(t_app *app)
     Vector2 m = GetMousePosition();
 
     return (Vector2){app->scroll + m.x / app->edit_zoom,
-        GROUND_Y + (m.y - GROUND_Y) / app->edit_zoom};
+        GROUND_Y - app->scroll_y + (m.y - GROUND_Y) / app->edit_zoom};
 }
 
 // vrai si la souris est sur la grille, pas sur les boutons ni la barre
@@ -53,6 +53,31 @@ static Rectangle zone(Vector2 a, Vector2 b)
         fabsf(a.x - b.x), fabsf(a.y - b.y)};
 }
 
+// deplace la selection de (dx, dy) cases, sans sortir du niveau
+static void move_selection(t_lvl *lvl, double dx, double dy)
+{
+    double b = screen_pos_x(100);
+
+    for (size_t i = 0; i < lvl->nb_obj; i++)
+    {
+        t_obj *o = lvl->objs[i];
+
+        if (o->selected && (o->x + dx * b < -0.01
+                || o->y + o->h + dy * b > GROUND_Y + 0.01))
+            return ;
+    }
+    for (size_t i = 0; i < lvl->nb_obj; i++)
+    {
+        t_obj *o = lvl->objs[i];
+
+        if (o->selected)
+        {
+            o->x += dx * b;
+            o->y += dy * b;
+        }
+    }
+}
+
 // Maj + clic : ajoute ou retire un objet. Maj + glisser : zone
 static void select_objs(t_app *app)
 {
@@ -78,29 +103,59 @@ static void select_objs(t_app *app)
     app->selecting = 0;
 }
 
-// Ctrl + molette : zoom. Molette seule : defilement
+// clic molette maintenu : on tire le niveau avec la souris
+static void drag_view(t_app *app)
+{
+    static Vector2 last;
+    static int dragging;
+    Vector2 m = GetMousePosition();
+
+    if (IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE) && mouse_on_grid())
+        dragging = 1;
+    else if (dragging && IsMouseButtonDown(MOUSE_BUTTON_MIDDLE))
+    {
+        app->scroll -= (m.x - last.x) / app->edit_zoom;
+        app->scroll_y += (m.y - last.y) / app->edit_zoom;
+    }
+    else
+        dragging = 0;
+    last = m;
+}
+
+// molette : haut/bas, Maj + molette : gauche/droite, Ctrl + molette : zoom
 static void move_view(t_app *app)
 {
     float wheel = GetMouseWheelMove();
 
-    if (IsKeyDown(KEY_RIGHT))
+    if (action_down(ACT_SCROLL_RIGHT))
         app->scroll += 800 * GetFrameTime() / app->edit_zoom;
-    if (IsKeyDown(KEY_LEFT))
+    if (action_down(ACT_SCROLL_LEFT))
         app->scroll -= 800 * GetFrameTime() / app->edit_zoom;
     if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL))
     {
-        double under = mouse_world(app).x;
+        Vector2 under = mouse_world(app);
+        Vector2 m = GetMousePosition();
 
         app->edit_zoom += wheel * 0.1f;
         app->edit_zoom = app->edit_zoom < 0.4f ? 0.4f
             : app->edit_zoom > 2.0f ? 2.0f : app->edit_zoom;
         // le point sous la souris reste en place
-        app->scroll = under - GetMousePosition().x / app->edit_zoom;
+        app->scroll = under.x - m.x / app->edit_zoom;
+        app->scroll_y = GROUND_Y - under.y
+            + (m.y - GROUND_Y) / app->edit_zoom;
     }
-    else
+    else if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT))
         app->scroll -= wheel * screen_pos_x(100);
+    else
+        app->scroll_y += wheel * screen_pos_y(100);
+    drag_view(app);
+    // on ne sort pas du niveau : ni a gauche, ni sous le sol
     if (app->scroll < 0)
         app->scroll = 0;
+    if (app->scroll_y < 0)
+        app->scroll_y = 0;
+    if (app->scroll_y > 250 * screen_pos_y(100))
+        app->scroll_y = 250 * screen_pos_y(100);
 }
 
 // pose ou efface un objet dans la case sous la souris
@@ -114,13 +169,16 @@ static void paint(t_app *app, int erase)
     double y = GROUND_Y - (row + 1) * b;
     t_lvl *lvl = app->lvl;
 
-    if (col < 0 || col > 65535 || row < 0 || row > 255 || !mouse_on_grid())
+    if (col < 0 || col > 6000 || row < 0 || row > 255 || !mouse_on_grid())
         return ;
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
         t_obj *o = lvl->objs[i];
 
-        if (fabs(o->x - x) < 1 && fabs(o->y - y) < 1)
+        // effacer : l'objet sous la souris, meme decale. poser : meme case
+        if (erase ? CheckCollisionPointRec(mouse,
+                (Rectangle){o->x, o->y, o->w, o->h})
+            : fabs(o->x - x) < 1 && fabs(o->y - y) < 1)
         {
             if (!erase && o->type == app->tool && o->rot == app->rot)
                 return ;
@@ -139,7 +197,7 @@ static void draw_grid(t_app *app)
 {
     double b = screen_pos_x(100);
     double right = app->scroll + SCREEN_X / app->edit_zoom;
-    double top = GROUND_Y - GROUND_Y / app->edit_zoom;
+    double top = GROUND_Y - app->scroll_y - GROUND_Y / app->edit_zoom;
 
     for (double x = floor(app->scroll / b) * b; x < right; x += b)
         DrawLine(x, top, x, GROUND_Y, LIGHTGRAY);
@@ -152,7 +210,7 @@ static void draw_grid(t_app *app)
 static void draw_level(t_app *app)
 {
     Camera2D camera = {.offset = {0, GROUND_Y},
-        .target = {app->scroll, GROUND_Y}, .zoom = app->edit_zoom};
+        .target = {app->scroll, GROUND_Y - app->scroll_y}, .zoom = app->edit_zoom};
 
     BeginMode2D(camera);
     draw_grid(app);
@@ -202,12 +260,12 @@ void editor_screen(t_app *app)
     int selected = count_selected(app->lvl);
 
     move_view(app);
-    if (IsKeyPressed(KEY_H))
+    if (action_pressed(ACT_HITBOX))
         app->hitboxes = !app->hitboxes;
     draw_level(app);
     palette(app);
     // R : tourne la selection, ou a defaut l'objet a poser
-    if (IsKeyPressed(KEY_R))
+    if (action_pressed(ACT_ROTATE))
     {
         int turn = shift ? 3 : 1;
 
@@ -217,10 +275,22 @@ void editor_screen(t_app *app)
         if (!selected)
             app->rot = (app->rot + turn) % 4;
     }
-    if (IsKeyPressed(KEY_DELETE) || IsKeyPressed(KEY_BACKSPACE))
+    if (action_pressed(ACT_DELETE))
         delete_selection(app->lvl);
+    int ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
+
+    if (!ctrl)
+    {
+        // 1 case, ou 0,1 case avec Maj
+        double step = shift ? 0.1 : 1.0;
+
+        move_selection(app->lvl,
+            step * (action_repeat(ACT_RIGHT) - action_repeat(ACT_LEFT)),
+            step * (action_repeat(ACT_DOWN) - action_repeat(ACT_UP)));
+    }
     if (button(app, BTN_SAVE,
-            (Rectangle){330, 10, 180, 50}, "SAUVER") || IsKeyPressed(KEY_S))
+            (Rectangle){330, 10, 180, 50}, "SAUVER") || action_pressed(ACT_SAVE)
+        || (ctrl && IsKeyPressed(KEY_S)))
     {
         MakeDirectory(CUSTOM_DIR);
         app->message = save_lvl(app->lvl, TextFormat(CUSTOM_DIR "/%s.lvl", app->name))
@@ -229,9 +299,9 @@ void editor_screen(t_app *app)
     DrawText(TextFormat("%s  %s", app->name, app->message),
         530, 10, 20, BLACK);
     DrawText("clic G/D : poser/effacer  Maj : selectionner  "
-        "Suppr : effacer la selection", 530, 34, 16, GRAY);
-    DrawText("R : tourner  Ctrl+molette : zoom  H : hitbox  "
-        "ENTREE : tester  ECHAP : menu", 530, 52, 16, GRAY);
+        "molette : deplacer  Ctrl : zoom", 530, 34, 16, GRAY);
+    DrawText("ECHAP : menu  (autres touches : menu TOUCHES)",
+        530, 52, 16, GRAY);
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse_on_grid())
     {
         if (shift)
@@ -257,7 +327,7 @@ void editor_screen(t_app *app)
         paint(app, 0);
     else if (app->painting && IsMouseButtonDown(MOUSE_BUTTON_RIGHT))
         paint(app, 1);
-    if (IsKeyPressed(KEY_ENTER))
+    if (action_pressed(ACT_TEST))
     {
         app->selecting = 0;
         start_play(app, EDITOR);

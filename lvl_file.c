@@ -9,10 +9,13 @@
 /*
 ** Format .lvl binaire, little-endian :
 **   "FCLV" | version u16 | nombre d'objets u32 | CRC32 des objets u32
-**   puis 4 octets par objet : colonne u16 | ligne u8 (0 = sol) | type u8
+**   puis, en version 2, 7 octets par objet :
+**     x u32 | hauteur u16 (en dixiemes de case, 0 = sol) | type u8
+**   version 1 (encore lue) : colonne u16 | ligne u8 | type u8
 **   octet type : 6 bits de type, puis 2 bits de rotation (poids forts)
 */
-#define VERSION 1
+#define VERSION 2
+#define OBJ_SIZE 7
 #define HEADER 14
 #define MAX_OBJS 100000
 
@@ -52,27 +55,30 @@ t_lvl *load_lvl(const char *path)
     uint8_t *data = NULL;
     t_lvl *lvl = NULL;
     double b = screen_pos_x(100);
-    uint32_t count;
+    uint32_t count, version, size;
 
     if (!file)
         return (NULL);
     if (fread(head, 1, HEADER, file) != HEADER || memcmp(head, "FCLV", 4)
-        || get(head + 4, 2) != VERSION || (count = get(head + 6, 4)) > MAX_OBJS)
+        || (version = get(head + 4, 2)) < 1 || version > VERSION
+        || (count = get(head + 6, 4)) > MAX_OBJS)
         goto end;
-    data = malloc(count * 4 + 1);
-    if (!data || fread(data, 4, count, file) != count
-        || crc32(data, count * 4) != get(head + 10, 4))
+    size = version == 1 ? 4 : OBJ_SIZE;
+    data = malloc(count * size + 1);
+    if (!data || fread(data, size, count, file) != count
+        || crc32(data, count * size) != get(head + 10, 4))
         goto end;
     lvl = create_lvl("lvl");
     for (uint32_t i = 0; lvl && i < count; i++)
     {
-        double x = get(data + i * 4, 2) * b;
-        double y = GROUND_Y - (data[i * 4 + 2] + 1) * b;
+        const uint8_t *in = data + i * size;
+        double col = version == 1 ? get(in, 2) : get(in, 4) / 10.0;
+        double row = version == 1 ? in[2] : get(in + 4, 2) / 10.0;
+        uint8_t byte = in[size - 1];
+        t_type type = (byte & 0x3F) < OBJ_COUNT ? (byte & 0x3F) : OBJ_BLOCK1;
 
-        int code = data[i * 4 + 3] & 0x3F;
-        t_type type = code < OBJ_COUNT ? code : OBJ_BLOCK1;
-
-        add_obj(create_obj(x, y, b, type, data[i * 4 + 3] >> 6), lvl);
+        add_obj(create_obj(col * b, GROUND_Y - (row + 1) * b, b,
+                type, byte >> 6), lvl);
     }
 end:
     free(data);
@@ -83,7 +89,7 @@ end:
 // ecrit dans un fichier temporaire puis renomme : pas de niveau a moitie ecrit
 int save_lvl(const t_lvl *lvl, const char *path)
 {
-    size_t len = lvl->nb_obj * 4;
+    size_t len = lvl->nb_obj * OBJ_SIZE;
     uint8_t *data = malloc(len + 1);
     uint8_t head[HEADER] = "FCLV";
     double b = screen_pos_x(100);
@@ -97,9 +103,11 @@ int save_lvl(const t_lvl *lvl, const char *path)
     {
         t_obj *o = lvl->objs[i];
 
-        put(data + i * 4, (uint32_t)lround(o->x / b), 2);
-        data[i * 4 + 2] = (uint8_t)(lround((GROUND_Y - o->y) / b) - 1);
-        data[i * 4 + 3] = o->type | (o->rot << 6);
+        uint8_t *out = data + i * OBJ_SIZE;
+
+        put(out, (uint32_t)lround(o->x / b * 10), 4);
+        put(out + 4, (uint32_t)lround(((GROUND_Y - o->y) / b - 1) * 10), 2);
+        out[6] = o->type | (o->rot << 6);
     }
     put(head + 4, VERSION, 2);
     put(head + 6, lvl->nb_obj, 4);

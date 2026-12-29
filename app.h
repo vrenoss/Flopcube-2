@@ -10,8 +10,9 @@
 #include "player.h"
 #include "lvl.h"
 #include "collision.h"
+#include "keys.h"
 
-typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, QUIT } t_screen;
+typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, QUIT } t_screen;
 
 typedef struct s_app
 {
@@ -24,16 +25,17 @@ typedef struct s_app
     const char  *message;
     double      accumulator;
     double      scroll;         // defilement de l'editeur et de la liste
+    double      scroll_y;       // hauteur de la vue de l'editeur
     t_type      tool;
     int         rot;            // rotation de l'objet a poser
     int         painting;
     float       edit_zoom;      // zoom de l'editeur
     int         selecting;      // Maj + glisser en cours
-    Vector2     select_start;   // coin de la zone
+    Vector2     select_start;   // coin de la zone, en coordonnees du niveau
     int         custom;         // onglet affiche dans PLAY
     int         hitboxes;
-    int         res;            // resolution choisie (0 = 1280x720)
     float       zoom;
+    int         res;            // resolution choisie
 } t_app;
 
 int     button(t_app *app, t_btn id, Rectangle r, const char *label);
@@ -42,6 +44,7 @@ void    select_screen(t_app *app);
 void    naming_screen(t_app *app);
 void    editor_screen(t_app *app);
 void    play_screen(t_app *app);
+void    keys_screen(t_app *app);
 void    start_play(t_app *app, t_screen back);
 
 #endif

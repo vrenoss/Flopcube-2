@@ -1,6 +1,6 @@
 #include "app.h"
 
-#define PHYSICS_DT (1.0 / 60.0)
+#define PHYSICS_DT (1.0 / PHYSICS_HZ)
 
 void start_play(t_app *app, t_screen back)
 {
@@ -52,7 +52,7 @@ void play_screen(t_app *app)
 
     app->zoom += GetMouseWheelMove() * 0.1f;
     app->zoom = app->zoom < 0.5f ? 0.5f : app->zoom > 2.0f ? 2.0f : app->zoom;
-    if (IsKeyPressed(KEY_H))
+    if (action_pressed(ACT_HITBOX))
         app->hitboxes = !app->hitboxes;
     Camera2D camera = {
         .offset = {PLAYER_SCREEN_X, GROUND_Y},

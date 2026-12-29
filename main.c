@@ -8,6 +8,8 @@ static void draw_screen(t_app *app)
         select_screen(app);
     else if (app->screen == NAMING)
         naming_screen(app);
+    else if (app->screen == KEYS_MENU)
+        keys_screen(app);
     else if (app->screen == EDITOR)
         editor_screen(app);
     else
@@ -25,12 +27,13 @@ int main(void)
     RenderTexture2D canvas = LoadRenderTexture(SCREEN_X, SCREEN_Y);
 
     SetTextureFilter(canvas.texture, TEXTURE_FILTER_BILINEAR);
+    load_keys();
     load_assets(&app.assets);
     app.player = create_player(PLAYER_SCREEN_X,
         GROUND_Y - screen_pos_y(100), screen_pos_y(100));
     while (!WindowShouldClose() && app.screen != QUIT)
     {
-        if (IsKeyPressed(KEY_F11))
+        if (!keys_capturing() && action_pressed(ACT_FULLSCREEN))
             ToggleBorderlessWindowed();
 
         // meme echelle en x et en y pour ne pas deformer l'image

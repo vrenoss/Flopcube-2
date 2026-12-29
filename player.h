@@ -11,6 +11,8 @@
 # define MAX_FALL 32
 # define ROTATION_SPEED 6.9
 # define SNAP_SPEED 20
+# define PHYSICS_HZ 720
+# define STEP (60.0 / PHYSICS_HZ)   // part d'une ancienne frame
 
 typedef struct s_player
 {

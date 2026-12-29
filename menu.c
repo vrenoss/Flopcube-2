@@ -76,9 +76,11 @@ void menu_screen(t_app *app)
         app->screen = NAMING;
     }
     if (button(app, BTN_QUIT,
-            (Rectangle){490, 420, 300, 70}, "QUITTER"))
+            (Rectangle){490, 610, 300, 70}, "QUITTER"))
         app->screen = QUIT;
     resolution_button(app);
+    if (button(app, BTN_LEVEL, (Rectangle){490, 420, 300, 70}, "TOUCHES"))
+        app->screen = KEYS_MENU;
 }
 
 // affiche les niveaux d'un dossier, renvoie 1 et remplit path si on clique
@@ -165,6 +167,7 @@ static void open_editor(t_app *app)
     app->selecting = 0;
     app->message = "";
     app->screen = EDITOR;
+    app->scroll_y = 0;
 }
 
 void naming_screen(t_app *app)
@@ -207,4 +210,3 @@ void naming_screen(t_app *app)
         || IsKeyPressed(KEY_ESCAPE))
         app->screen = MENU;
 }
-

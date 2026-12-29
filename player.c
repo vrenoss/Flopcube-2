@@ -36,16 +36,17 @@ void    draw_player(t_player *player, t_assets *assets, double alpha)
 
 void    player_jump(t_player *player)
 {
+    // le - GRAVITY / 2 conserve exactement l'ancienne courbe
     if (player->on_ground)
-    {
-        player->vy = screen_pos_y(player->jump_force);
-    }
+        player->vy = screen_pos_y(player->jump_force - GRAVITY / 2.0);
 }
 
 void    update_physics(t_player *player)
 {
+    double g = screen_pos_y(GRAVITY);
+
     player->prev_y = player->y;
-    player->y += player->vy;
+    player->y += player->vy * STEP + g * STEP * STEP / 2;
     player->on_ground = 0;
     if (player->y >= GROUND_Y - player->size)
     {
@@ -55,7 +56,7 @@ void    update_physics(t_player *player)
     }
     else
     {
-        player->vy += screen_pos_y(GRAVITY);
+        player->vy += g * STEP;
         if (player->vy > screen_pos_y(MAX_FALL))
             player->vy = screen_pos_y(MAX_FALL);
     }
@@ -85,21 +86,21 @@ void    update_rotation(t_player *p)
     p->prev_angle = p->angle;
     if (!p->on_ground)
     {
-        p->angle += ROTATION_SPEED;
+        p->angle += ROTATION_SPEED * STEP;
         return ;
     }
     double diff = round(p->angle / 90.0) * 90.0 - p->angle;
 
-    if (diff > SNAP_SPEED)
-        diff = SNAP_SPEED;
-    if (diff < -SNAP_SPEED)
-        diff = -SNAP_SPEED;
+    if (diff > SNAP_SPEED * STEP)
+        diff = SNAP_SPEED * STEP;
+    if (diff < -SNAP_SPEED * STEP)
+        diff = -SNAP_SPEED * STEP;
     p->angle += diff;
 }
 
 void    kill_player(t_player *p)
 {
-    p->dead = 30;          // 0,5 s
+    p->dead = PHYSICS_HZ / 2;   // 0,5 s
     p->prev_x = p->x;
     p->prev_y = p->y;
 }
