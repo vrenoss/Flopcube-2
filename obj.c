@@ -37,12 +37,12 @@ static const t_def g_defs[OBJ_COUNT] = {
         {0.15, -1, 0.7, 2}, TEX_PORTAL_UFO, KIND_PORTAL_UFO},
     [OBJ_STARTPOS] = {"startpos", 0, {0, 0, 1, 1}, {0, 0, 0, 0},
         TEX_STARTPOS, KIND_STARTPOS},
-    [OBJ_SPEED_1] = {"vitesse 1x", 0, {0, -1, 1, 2},
-        {0.1, -1, 0.8, 2}, TEX_SPEED_1, KIND_SPEED_1},
-    [OBJ_SPEED_2] = {"vitesse 2x", 0, {0, -1, 1, 2},
-        {0.1, -1, 0.8, 2}, TEX_SPEED_2, KIND_SPEED_2},
-    [OBJ_SPEED_3] = {"vitesse 3x", 0, {0, -1, 1, 2},
-        {0.1, -1, 0.8, 2}, TEX_SPEED_3, KIND_SPEED_3},
+    [OBJ_SPEED_1] = {"vitesse 1x", 0, {0, 0, 1, 1},
+        {0.1, 0, 0.8, 1}, TEX_SPEED_1, KIND_SPEED_1},
+    [OBJ_SPEED_2] = {"vitesse 2x", 0, {0, 0, 1, 1},
+        {0.1, 0, 0.8, 1}, TEX_SPEED_2, KIND_SPEED_2},
+    [OBJ_SPEED_3] = {"vitesse 3x", 0, {0, 0, 1, 1},
+        {0.1, 0, 0.8, 1}, TEX_SPEED_3, KIND_SPEED_3},
 };
 
 const t_def *obj_def(t_type type)

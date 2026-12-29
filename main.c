@@ -65,7 +65,9 @@ int main(void)
         ClearBackground(DARK_BG);
         draw_screen(&app);
         // la musique ne joue que pendant la partie
-        if (app.screen != PLAY)
+        if (app.screen != EDITOR || app.confirm)
+            app.preview = 0;
+        if (app.screen != PLAY && !app.preview)
             music_stop();
         music_update();
         EndTextureMode();

@@ -128,3 +128,9 @@ void draw_new_best(int percent, float age, float y)
     dancing_text("NEW BEST!", y, 70, age);
     dancing_text(TextFormat("%d%%", percent), y + 110, 120, age);
 }
+
+// meme effet que le new best, pour n'importe quel texte sans accents
+void draw_popup(const char *text, float y, float size, float age)
+{
+    dancing_text(text, y, size, age);
+}

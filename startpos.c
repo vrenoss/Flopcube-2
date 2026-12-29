@@ -78,3 +78,37 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
     p->on_ground = 0;
     return (time);
 }
+
+// avance de portail de vitesse en portail de vitesse jusqu'au temps voulu
+double x_at_time(const t_lvl *lvl, double size, double time)
+{
+    double x = PLAYER_SCREEN_X;
+    double speed = SPEED_1;
+
+    while (1)
+    {
+        const t_obj *next = NULL;
+        double at = 0;
+
+        for (size_t i = 0; i < lvl->nb_obj; i++)
+        {
+            const t_obj *o = lvl->objs[i];
+            const t_def *d = obj_def(o->type);
+            double hit = obj_rect(o->x, o->y, o->w, d->hit, o->rot).x - size;
+
+            if (d->kind >= KIND_SPEED_1 && hit > x && (!next || hit < at))
+            {
+                next = o;
+                at = hit;
+            }
+        }
+        if (!next || (at - x) / screen_pos_x(speed) >= time)
+            return (x + time * screen_pos_x(speed));
+        time -= (at - x) / screen_pos_x(speed);
+        x = at;
+        t_kind kind = obj_def(next->type)->kind;
+
+        speed = kind == KIND_SPEED_1 ? SPEED_1
+            : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
+    }
+}

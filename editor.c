@@ -1,5 +1,7 @@
-#include "app.h"
+#include "editor_ui.h"
 #include <math.h>
+
+# define LISTEN_BTN (Rectangle){1110, 82, 160, 48}
 
 // convertit la position de la souris en coordonnees du niveau
 static Vector2 mouse_world(t_app *app)
@@ -15,6 +17,9 @@ static int mouse_on_grid(void)
 {
     float y = GetMousePosition().y;
 
+    // le bouton d'ecoute flotte sur la grille
+    if (CheckCollisionPointRec(GetMousePosition(), LISTEN_BTN))
+        return (0);
     return (y >= 70 && y < GROUND_Y);
 }
 
@@ -296,56 +301,6 @@ static void draw_level(t_app *app)
     DrawRectangle(0, GROUND_Y, SCREEN_X, SCREEN_Y - GROUND_Y, YELLOW_UI);
 }
 
-// OBJ_SPIKE_SMALL n'a pas de definition : on ne le propose pas
-static const t_type g_palette[] = {
-    OBJ_SPIKE, OBJ_SLAB, OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
-    OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_PAD_YELLOW,
-    OBJ_PAD_BLUE, OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PORTAL_INVERT,
-    OBJ_PORTAL_NORMAL, OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
-    OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO,
-    OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3, OBJ_STARTPOS
-};
-
-// barre du bas : un bouton par objet, avec sa texture et la rotation choisie
-static void palette(t_app *app)
-{
-    int count = sizeof g_palette / sizeof g_palette[0];
-    const char *name = obj_def(app->tool)->name;
-
-    for (int k = 0; k < count; k++)
-    {
-        t_type i = g_palette[k];
-        Rectangle slot = {12 + (k % 13) * 52,
-            GROUND_Y + 6 + (k / 13) * 62, 50, 58};
-        int over = CheckCollisionPointRec(GetMousePosition(), slot);
-
-        if ((k < 9 && IsKeyPressed(KEY_ONE + k))
-            || (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)))
-            app->tool = i;
-        if (over)
-            name = obj_def(i)->name;
-        DrawRectangleRec(slot, over ? GRAY : DARK_BG);
-        // portail sans image : draw_obj sait le dessiner lui-meme
-        if (obj_def(i)->img.height > 1
-            && !app->assets.objs[obj_def(i)->tex].id)
-            draw_obj(i, 0, slot.x + 16, slot.y + 38, 18, &app->assets);
-        else if (obj_def(i)->img.height > 1)
-            draw_texture_rect(app->assets.objs[obj_def(i)->tex],
-                (Rectangle){slot.x + 16, slot.y + 3, 18, 52},
-                0, GREEN);
-        else
-            draw_obj(i, app->rot, slot.x + 7, slot.y + 11, 36, &app->assets);
-        if (k < 9)
-            text_draw(TextFormat("%d", k + 1), slot.x + 4, slot.y + 2, 14,
-                RAYWHITE);
-        if (app->tool == i)
-            DrawRectangleLinesEx(slot, 5, ORANGE);
-    }
-    text_draw(name, 712, GROUND_Y + 20, 26, BLACK);
-    text_draw(TextFormat("%d objets", (int)app->lvl->nb_obj), 712,
-        GROUND_Y + 60, 20, BLACK);
-}
-
 // apercu transparent de l'objet dans la case visee
 static void ghost(t_app *app)
 {
@@ -382,6 +337,7 @@ static int save_level(t_app *app)
         return (0);
     }
     app->message = "Sauvegarde OK";
+    celebrate("SAUVE !");
     app->saved_hash = lvl_hash(app->lvl);
     // si les objets ont change, l'ancien record ne vaut plus
     const char *path = TextFormat(CUSTOM_DIR "/%s.lvl", app->name);
@@ -404,18 +360,16 @@ static void confirm_box(t_app *app)
 
     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.7f));
     text_draw(text, (SCREEN_X - text_width(text, 40)) / 2, 200, 40, ORANGE);
-    if (button(app, BTN_LEVEL, (Rectangle){390, 290, 500, 60},
-            "Sauvegarder et quitter"))
+    if (gd_button((Rectangle){390, 290, 500, 60}, "Sauvegarder et quitter", 28, 0))
     {
         if (save_level(app))
             leave_editor(app);
         else
             app->confirm = 0;
     }
-    else if (button(app, BTN_LEVEL, (Rectangle){390, 370, 500, 60},
-            "Quitter sans sauvegarder"))
+    else if (gd_button((Rectangle){390, 370, 500, 60}, "Quitter sans sauvegarder", 28, 0))
         leave_editor(app);
-    else if (button(app, BTN_LEVEL, (Rectangle){390, 450, 500, 60}, "Annuler")
+    else if (gd_button((Rectangle){390, 450, 500, 60}, "Annuler", 28, 0)
         || IsKeyPressed(KEY_ESCAPE))
         app->confirm = 0;
 }
@@ -425,10 +379,7 @@ static int choice(Rectangle r, const char *label)
 {
     int over = CheckCollisionPointRec(GetMousePosition(), r);
 
-    DrawRectangleRec(r, over ? YELLOW_HOVER : YELLOW_UI);
-    BeginScissorMode(r.x, r.y, r.width, r.height);
-    text_draw(label, r.x + 8, r.y + (r.height - 18) / 2, 18, BLACK);
-    EndScissorMode();
+    gd_button(r, label, 22, 0);
     if (!over)
         return (0);
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
@@ -448,18 +399,60 @@ static void level_options(t_app *app)
     };
     int count = sizeof colors / sizeof colors[0];
     int current = 0;
-    int step = choice((Rectangle){10, 10, 100, 50}, "Fond");
+    int step = choice((Rectangle){8, 10, 90, 50}, "Fond");
 
     for (int i = 0; i < count; i++)
         if (ColorToInt(colors[i]) == ColorToInt(app->lvl->bg))
             current = i;
     if (step)
         app->lvl->bg = colors[(current + step + count) % count];
-    DrawRectangle(70, 20, 30, 30, app->lvl->bg);
-    step = choice((Rectangle){115, 10, 205, 50}, app->lvl->music[0]
+    DrawRectangle(8, 62, 90, 8, app->lvl->bg);
+    step = choice((Rectangle){104, 10, 196, 50}, app->lvl->music[0]
         ? GetFileNameWithoutExt(app->lvl->music) : "Aucune musique");
     if (step)
+    {
         music_next(app->lvl->music, step);
+        app->preview = 0;
+    }
+}
+
+// lance ou coupe l'ecoute, depuis le debut du niveau
+static void toggle_preview(t_app *app)
+{
+    app->preview = !app->preview;
+    if (!app->preview)
+        return (music_stop());
+    music_start(app->lvl->music);
+    music_once();
+    if (music_time() < 0)
+    {
+        app->preview = 0;
+        celebrate("PAS DE MUSIQUE");
+    }
+}
+
+// barre a l'endroit du niveau ou en est la musique, la vue la suit
+static void playhead(t_app *app)
+{
+    double time = music_time();
+    double size = screen_pos_y(100);
+
+    if (!app->preview)
+        return ;
+    if (time < 0)    // fin du morceau
+    {
+        app->preview = 0;
+        return ;
+    }
+    double x = x_at_time(app->lvl, size, time) + size / 2;
+
+    app->scroll = fmax(0, x - SCREEN_X / 2 / app->edit_zoom);
+    float sx = (x - app->scroll) * app->edit_zoom;
+
+    DrawRectangle(sx - 4, 70, 9, GROUND_Y - 70, BLACK);
+    DrawRectangle(sx - 2, 70, 5, GROUND_Y - 70, YELLOW_UI);
+    text_draw(TextFormat("%d:%02d", (int)time / 60, (int)time % 60),
+        sx + 12, 80, 26, YELLOW_UI);
 }
 
 void editor_screen(t_app *app)
@@ -477,11 +470,32 @@ void editor_screen(t_app *app)
         confirm_box(app);
         return ;
     }
+    static int help;
+
+    if (IsKeyPressed(KEY_F1) || (help && IsKeyPressed(KEY_ESCAPE)))
+    {
+        help = !help;
+        app->painting = 0;
+        app->selecting = 0;
+    }
+    if (help)
+    {
+        draw_help();
+        return ;
+    }
     move_view(app);
     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, app->lvl->bg);
     if (action_pressed(ACT_HITBOX))
         app->hitboxes = !app->hitboxes;
+    // calcule la vue avant de dessiner le niveau
+    if (app->preview && music_time() >= 0)
+        app->scroll = fmax(0, x_at_time(app->lvl, screen_pos_y(100),
+                music_time()) - SCREEN_X / 2 / app->edit_zoom);
     draw_level(app);
+    playhead(app);
+    if (gd_button(LISTEN_BTN, app->preview ? "Stop" : "Ecouter", 26,
+            app->preview) || IsKeyPressed(KEY_P))
+        toggle_preview(app);
     palette(app);
     DrawRectangle(0, 0, SCREEN_X, 70, Fade(BLACK, 0.6f));
     level_options(app);
@@ -509,25 +523,59 @@ void editor_screen(t_app *app)
             step * (action_repeat(ACT_RIGHT) - action_repeat(ACT_LEFT)),
             step * (action_repeat(ACT_DOWN) - action_repeat(ACT_UP)));
     }
-    if (button(app, BTN_SAVE,
-            (Rectangle){330, 10, 180, 50}, "SAUVER") || action_pressed(ACT_SAVE)
-        || (ctrl && IsKeyPressed(KEY_S)))
+    if (gd_button((Rectangle){308, 10, 110, 50}, "Sauver", 24, 0)
+        || action_pressed(ACT_SAVE) || (ctrl && IsKeyPressed(KEY_S)))
         save_level(app);
     // KEY_W : la touche marquee Z sur un clavier AZERTY
-    if (choice((Rectangle){520, 10, 100, 50}, "Annuler") > 0
+    if (gd_button((Rectangle){424, 10, 110, 50}, "Annuler", 24, 0)
         || (ctrl && (IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_W))))
         history_step(app, 0);
-    if (choice((Rectangle){625, 10, 100, 50}, "Refaire") > 0
+    if (gd_button((Rectangle){540, 10, 110, 50}, "Refaire", 24, 0)
         || (ctrl && IsKeyPressed(KEY_Y)))
         history_step(app, 1);
-    int test = choice((Rectangle){730, 10, 90, 50}, "Tester") > 0;
+    // KEY_Q : la touche marquee A sur un clavier AZERTY
+    if (ctrl && (IsKeyPressed(KEY_A) || IsKeyPressed(KEY_Q)))
+        select_all(app->lvl);
+    int copy = gd_button((Rectangle){656, 10, 100, 50}, "Copier", 24, 0);
+    int paste = gd_button((Rectangle){762, 10, 100, 50}, "Coller", 24, 0);
 
-    text_draw(TextFormat("%s  -  %s", app->name, editor_unsaved(app)
-            ? "non sauvegard\u00e9" : "sauvegard\u00e9"), 835, 6, 20,
-        editor_unsaved(app) ? ORANGE : GREEN);
-    text_draw("clic G/D : poser/effacer   Maj : s\u00e9lection", 835, 30,
-        15, RAYWHITE);
-    text_draw("Ctrl+molette : zoom   Ctrl+Z / Ctrl+Y", 835, 48, 15, RAYWHITE);
+    if (copy || (ctrl && (IsKeyPressed(KEY_C) || IsKeyPressed(KEY_X))))
+        clip_copy(app->lvl);
+    if (ctrl && IsKeyPressed(KEY_X))
+        delete_selection(app->lvl);
+    // souris hors de la grille : on colle au milieu de la vue
+    Vector2 at = mouse_on_grid() ? mouse_world(app) : (Vector2){
+        app->scroll + SCREEN_X / 2 / app->edit_zoom,
+        GROUND_Y - app->scroll_y - screen_pos_y(100)};
+
+    if (paste || (ctrl && IsKeyPressed(KEY_V)))
+        clip_paste(app, at);
+    if (ctrl && IsKeyPressed(KEY_D) && count_selected(app->lvl))
+    {
+        // copie decalee d'une case
+        clip_copy(app->lvl);
+        double b = screen_pos_x(100);
+        double left = 1e18;
+        double bottom = -1e18;
+
+        for (size_t i = 0; i < app->lvl->nb_obj; i++)
+            if (app->lvl->objs[i]->selected)
+            {
+                t_obj *o = app->lvl->objs[i];
+
+                left = fmin(left, o->x);
+                bottom = fmax(bottom, o->y + o->h);
+            }
+        clip_paste(app, (Vector2){left + b * 1.01, bottom - b * 0.5});
+    }
+    if (IsKeyPressed(KEY_HOME))
+        app->scroll = app->scroll_y = 0;
+    int test = gd_button((Rectangle){868, 10, 100, 50}, "Tester", 24, 0);
+
+    text_draw(app->name, 982, 10, 22, RAYWHITE);
+    text_draw(editor_unsaved(app) ? "non sauvegard\u00e9" : "sauvegard\u00e9",
+        982, 38, 20, editor_unsaved(app) ? ORANGE : GREEN);
+    draw_celebration(app);
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse_on_grid())
     {
         if (shift)

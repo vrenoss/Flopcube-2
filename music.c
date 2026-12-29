@@ -90,3 +90,15 @@ void music_seek(double seconds)
     SeekMusicStream(g_music, length > 0 ? fmod(seconds, length) : seconds);
     UpdateMusicStream(g_music);
 }
+
+void music_once(void)
+{
+    g_music.looping = false;
+}
+
+double music_time(void)
+{
+    if (!g_playing || !IsMusicStreamPlaying(g_music))
+        return (-1);
+    return (GetMusicTimePlayed(g_music));
+}

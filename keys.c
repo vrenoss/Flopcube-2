@@ -147,7 +147,7 @@ void keys_screen(t_app *app)
 {
     Vector2 mouse = GetMousePosition();
 
-    text_draw("TOUCHES", 540, 20, 40, YELLOW_UI);
+    text_draw("OPTIONS", 540, 20, 40, YELLOW_UI);
     text_draw("clic : changer   clic droit : vider   "
         "(clavier AZERTY : W = Z, A = Q)", 320, 68, 18, GRAY);
     for (int a = 0; a < ACT_COUNT; a++)
@@ -191,6 +191,7 @@ void keys_screen(t_app *app)
         }
         return ;
     }
+    resolution_button(app);
     if (button(app, BTN_LEVEL, (Rectangle){920, 640, 300, 60}, "PAR DEFAUT"))
     {
         default_keys();

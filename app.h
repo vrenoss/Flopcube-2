@@ -72,6 +72,7 @@ typedef struct s_app
     double      end_x;          // position de fin du niveau
     t_checkpoint cps[MAX_CHECKPOINTS];
     int         nb_cps;
+    int         preview;        // musique ecoutee dans l'editeur
 } t_app;
 
 int     button(t_app *app, t_btn id, Rectangle r, const char *label);
@@ -86,6 +87,7 @@ void    history_reset(t_app *app);
 void    history_update(t_app *app);
 void    history_step(t_app *app, int redo);
 void    keys_screen(t_app *app);
+void    resolution_button(t_app *app);
 void    start_play(t_app *app, t_screen back);
 void    reset_camera(t_app *app);
 void    snap_camera(t_app *app);

@@ -1,4 +1,4 @@
-#include "app.h"
+#include "editor_ui.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -24,7 +24,7 @@ static void title(const char *text)
     text_draw(text, (SCREEN_X - text_width(text, 60)) / 2, 70, 60, YELLOW_UI);
 }
 
-static void resolution_button(t_app *app)
+void resolution_button(t_app *app)
 {
     static const int sizes[][2] = {
         {960, 540}, {1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}
@@ -32,9 +32,9 @@ static void resolution_button(t_app *app)
     int count = sizeof sizes / sizeof sizes[0];
     int full = IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);
     const char *label = full ? "Plein ecran"
-        : TextFormat("%dx%d", GetScreenWidth(), GetScreenHeight());
+        : TextFormat("Ecran : %dx%d", GetScreenWidth(), GetScreenHeight());
 
-    if (!button(app, BTN_LEVEL, (Rectangle){490, 520, 300, 70}, label))
+    if (!gd_button((Rectangle){490, 640, 300, 60}, label, 28, 0))
         return ;
     if (full)
     {
@@ -79,10 +79,9 @@ void menu_screen(t_app *app)
         app->screen = NAMING;
     }
     if (button(app, BTN_QUIT,
-        (Rectangle){490, 610, 300, 70}, "LEAVE"))
+        (Rectangle){490, 520, 300, 70}, "LEAVE"))
         app->screen = QUIT;
-    resolution_button(app);
-    if (button(app, BTN_KEYS, (Rectangle){490, 420, 300, 70}, "KEYS"))
+    if (gd_button((Rectangle){490, 420, 300, 70}, "options", 44, 0))
         app->screen = KEYS_MENU;
 }
 
