@@ -1,0 +1,30 @@
+#ifndef LVL_H
+#define LVL_H
+
+#include "obj.h"
+#include "assets.h"
+#include "music.h"
+#include <stddef.h>
+
+// couleur de fond d'un niveau qui n'en a pas choisi
+# define BG_DEFAULT CLITERAL(Color){0x1A, 0x1A, 0x2E, 0xFF}
+
+typedef struct s_lvl
+{
+    t_obj   **objs;
+    size_t  nb_obj;
+    size_t  capacity;
+    char    *name;
+    Color   bg;
+    char    music[MUSIC_NAME];  // fichier de assets/musics, "" = aucune
+} t_lvl;
+
+void    add_obj(t_obj *obj, t_lvl *lvl);
+void    draw_objs(t_lvl *lvl, t_assets *assets, double camera);
+t_lvl   *create_lvl(char *name);
+void    free_lvl(t_lvl *lvl);
+t_lvl   *load_lvl(const char *path);
+int     save_lvl(const t_lvl *lvl, const char *path);
+unsigned long long lvl_hash(const t_lvl *lvl);
+
+#endif
