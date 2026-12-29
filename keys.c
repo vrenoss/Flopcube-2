@@ -145,7 +145,7 @@ void keys_screen(t_app *app)
 {
     Vector2 mouse = GetMousePosition();
 
-    text_draw("TOUCHES", 540, 20, 40, DARKBLUE);
+    text_draw("TOUCHES", 540, 20, 40, YELLOW_UI);
     text_draw("clic : changer   clic droit : vider   "
         "(clavier AZERTY : W = Z, A = Q)", 320, 68, 18, GRAY);
     for (int a = 0; a < ACT_COUNT; a++)
@@ -159,9 +159,9 @@ void keys_screen(t_app *app)
             int waiting = (g_wait_action == a && g_wait_slot == i);
             int over = CheckCollisionPointRec(mouse, r);
 
-            DrawRectangleRec(r, waiting ? ORANGE : over ? SKYBLUE : DARKBLUE);
+            DrawRectangleRec(r, waiting ? ORANGE : over ? YELLOW_HOVER : YELLOW_UI);
             text_draw(waiting ? "..." : key_name(g_keys[a][i]),
-                r.x + 12, r.y + 7, 20, WHITE);
+                r.x + 12, r.y + 7, 20, BLACK);
             if (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
             {
                 g_wait_action = a;

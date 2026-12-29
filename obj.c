@@ -3,16 +3,28 @@
 
 // img et hit : x, y, largeur, hauteur en fraction d'une case
 static const t_def g_defs[OBJ_COUNT] = {
-    [OBJ_BLOCK1] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK1},
-    [OBJ_BLOCK2] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK2},
-    [OBJ_BLOCK3] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK3},
-    [OBJ_BLOCK4] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK4},
-    [OBJ_BLOCK5] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK5},
-    [OBJ_BLOCK6] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK6},
-    [OBJ_BLOCK7] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 0, 0}, TEX_BLOCK7},
-    [OBJ_BLOCK8] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK8},
-    [OBJ_SPIKE] = {"pique", 1, {0, 0, 1, 1}, {0.4, 0.3, 0.2, 0.4}, TEX_SPIKE},
-    [OBJ_SLAB] = {"demi-bloc", 0, {0, 0, 1, 1}, {0, 0.5, 1, 0.5}, TEX_SLAB},
+    [OBJ_BLOCK1] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK1, KIND_SOLID},
+    [OBJ_BLOCK2] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK2, KIND_SOLID},
+    [OBJ_BLOCK3] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK3, KIND_SOLID},
+    [OBJ_BLOCK4] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK4, KIND_SOLID},
+    [OBJ_BLOCK5] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK5, KIND_SOLID},
+    [OBJ_BLOCK6] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK6, KIND_SOLID},
+    [OBJ_BLOCK7] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 0, 0}, TEX_BLOCK7, KIND_SOLID},
+    [OBJ_BLOCK8] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK8, KIND_SOLID},
+    [OBJ_SPIKE] = {"pique", 1, {0, 0, 1, 1}, {0.4, 0.3, 0.2, 0.4}, TEX_SPIKE, KIND_SOLID},
+    [OBJ_SLAB] = {"demi-bloc", 0, {0, 0, 1, 1}, {0, 0.5, 1, 0.5}, TEX_SLAB, KIND_SOLID},
+    [OBJ_PAD_YELLOW] = {"pad jaune", 0, {0, 0, 1, 1},
+        {0.08, 0.87, 0.84, 0.13}, TEX_PAD_YELLOW, KIND_PAD_YELLOW},
+    [OBJ_PAD_BLUE] = {"pad bleu", 0, {0, 0, 1, 1},
+        {0.08, 0.87, 0.84, 0.13}, TEX_PAD_BLUE, KIND_PAD_BLUE},
+    [OBJ_ORB_YELLOW] = {"orb jaune", 0, {0, 0, 1, 1},
+        {-0.1, -0.1, 1.2, 1.2}, TEX_ORB_YELLOW, KIND_ORB_YELLOW},
+    [OBJ_ORB_BLUE] = {"orb bleue", 0, {0, 0, 1, 1},
+        {-0.1, -0.1, 1.2, 1.2}, TEX_ORB_BLUE, KIND_ORB_BLUE},
+    [OBJ_PORTAL_INVERT] = {"portail inversion", 0, {0, -2, 1, 3},
+        {0.15, -2, 0.7, 3}, TEX_PORTAL_INVERT, KIND_PORTAL_INVERT},
+    [OBJ_PORTAL_NORMAL] = {"portail normal", 0, {0, -2, 1, 3},
+        {0.15, -2, 0.7, 3}, TEX_PORTAL_NORMAL, KIND_PORTAL_NORMAL},
 };
 
 const t_def *obj_def(t_type type)
@@ -57,5 +69,6 @@ t_obj *create_obj(double x, double y, double size, t_type type, int rot)
     obj->type = type;
     obj->rot = rot;
     obj->selected = 0;
+    obj->used = 0;
     return obj;
 }

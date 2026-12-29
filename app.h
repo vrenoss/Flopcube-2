@@ -5,6 +5,10 @@
 # define OFFICIAL_DIR "lvl/official"
 # define CUSTOM_DIR "lvl/custom"
 
+# define YELLOW_UI CLITERAL(Color){0xFF, 0xD8, 0x00, 0xFF}
+# define DARK_BG CLITERAL(Color){0x1A, 0x1A, 0x2E, 0xFF}
+# define YELLOW_HOVER CLITERAL(Color){0xD9, 0xB8, 0x00, 0xFF}
+
 #include <stdlib.h>
 #include "raylib.h"
 #include "player.h"

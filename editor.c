@@ -228,12 +228,12 @@ static void draw_level(t_app *app)
     {
         Rectangle r = zone(app->select_start, mouse_world(app));
 
-        DrawRectangleRec(r, Fade(SKYBLUE, 0.3f));
-        DrawRectangleLinesEx(r, 2 / app->edit_zoom, BLUE);
+        DrawRectangleRec(r, Fade(YELLOW_UI, 0.3f));
+        DrawRectangleLinesEx(r, 2 / app->edit_zoom, YELLOW_HOVER);
     }
     EndMode2D();
     // le sol, par-dessus la grille
-    DrawRectangle(0, GROUND_Y, SCREEN_X, SCREEN_Y - GROUND_Y, DARKBLUE);
+    DrawRectangle(0, GROUND_Y, SCREEN_X, SCREEN_Y - GROUND_Y, YELLOW_UI);
 }
 
 // barre du bas : un bouton par objet, avec sa texture et la rotation choisie
@@ -241,14 +241,19 @@ static void palette(t_app *app)
 {
     for (int i = 0; i < OBJ_COUNT; i++)
     {
-        Rectangle slot = {20 + i * 100, GROUND_Y + 20, 90, 90};
+        Rectangle slot = {12 + i * 74, GROUND_Y + 30, 70, 70};
         int over = CheckCollisionPointRec(GetMousePosition(), slot);
 
-        if (IsKeyPressed(KEY_ONE + i)
+        if ((i < 9 && IsKeyPressed(KEY_ONE + i))
             || (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)))
             app->tool = i;
-        DrawRectangleRec(slot, over ? SKYBLUE : RAYWHITE);
-        draw_obj(i, app->rot, slot.x + 13, slot.y + 13, 64, &app->assets);
+        DrawRectangleRec(slot, over ? YELLOW_HOVER : DARK_BG);
+        if (obj_def(i)->img.height > 1)
+            draw_texture_rect(app->assets.objs[obj_def(i)->tex],
+                (Rectangle){slot.x + 24, slot.y + 4, 22, 62},
+                0, GREEN);
+        else
+            draw_obj(i, app->rot, slot.x + 13, slot.y + 13, 44, &app->assets);
         if ((int)app->tool == i)
             DrawRectangleLinesEx(slot, 5, ORANGE);
     }

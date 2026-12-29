@@ -1,4 +1,5 @@
 #include "assets.h"
+#include "app.h"
 
 static const char *g_buttons[BTN_COUNT] = {
     "play", "editor", "quit", "back", "open", "keys",
@@ -7,7 +8,9 @@ static const char *g_buttons[BTN_COUNT] = {
 };
 
 static const char *g_objs[TEX_COUNT] = {
-    "block1", "block2", "block3", "block4", "block5", "block6", "block7", "block8", "spike", "slab"
+    "block1", "block2", "block3", "block4", "block5", "block6", "block7", "block8", "spike", "slab",
+    "pad_yellow", "pad_blue", "orb_yellow", "orb_blue",
+    "portal_invert", "portal_normal"
 };
 
 void load_assets(t_assets *assets)
@@ -42,5 +45,5 @@ void draw_texture_rect(Texture2D tex, Rectangle dst, float angle, Color fallback
     }
     Rectangle src = {0, 0, tex.width, tex.height};
 
-    DrawTexturePro(tex, src, dst, center, angle, WHITE);
+    DrawTexturePro(tex, src, dst, center, angle, DARK_BG);
 }

@@ -19,6 +19,9 @@ t_player *create_player(double x, double y, double size)
     player->prev_angle = 0;
     player->on_ground = 0;
     player->dead = 0;
+    player->grav = 1;
+    player->held = 0;
+    player->buffer = 0;
     return player;
 }
 
@@ -34,16 +37,51 @@ void    draw_player(t_player *player, t_assets *assets, double alpha)
     draw_texture_rect(assets->player, dst, angle, BLUE);
 }
 
-void    player_jump(t_player *player)
+// vitesse d'un saut normal
+static double jump_speed(t_player *p)
 {
     // le - GRAVITY / 2 conserve exactement l'ancienne courbe
-    if (player->on_ground)
-        player->vy = screen_pos_y(player->jump_force - GRAVITY / 2.0);
+    return -screen_pos_y(p->jump_force - GRAVITY / 2.0);
+}
+
+// orb et pad jaunes : on repart a l'oppose de la gravite
+void    player_boost(t_player *p, double ratio)
+{
+    p->vy = -p->grav * jump_speed(p) * ratio;
+    p->on_ground = 0;
+}
+
+// orb et pad bleus : la gravite s'inverse et on part dans le nouveau sens
+void    player_flip(t_player *p, double ratio)
+{
+    p->grav = -p->grav;
+    p->vy = p->grav * jump_speed(p) * ratio;
+    p->on_ground = 0;
+}
+
+// portails : comme dans GD, la vitesse est divisee par deux
+void    set_gravity(t_player *p, int grav)
+{
+    if (p->grav == grav)
+        return ;
+    p->grav = grav;
+    p->vy /= 2;
+    p->on_ground = 0;
+}
+
+void    player_jump(t_player *player)
+{
+    if (!player->on_ground)
+        return ;
+    player_boost(player, 1.0);
+    // un saut depuis le sol utilise le clic
+    player->buffer = 0;
 }
 
 void    update_physics(t_player *player)
 {
-    double g = screen_pos_y(GRAVITY);
+    double g = player->grav * screen_pos_y(GRAVITY);
+    double max = screen_pos_y(MAX_FALL);
 
     player->prev_y = player->y;
     player->y += player->vy * STEP + g * STEP * STEP / 2;
@@ -51,14 +89,14 @@ void    update_physics(t_player *player)
     if (player->y >= GROUND_Y - player->size)
     {
         player->y = GROUND_Y - player->size;
-        player->on_ground = 1;
+        player->on_ground = player->grav > 0;
         player->vy = 0;
     }
     else
     {
         player->vy += g * STEP;
-        if (player->vy > screen_pos_y(MAX_FALL))
-            player->vy = screen_pos_y(MAX_FALL);
+        if (player->vy * player->grav > max)
+            player->vy = player->grav * max;
     }
 }
 
@@ -79,6 +117,9 @@ void    reset_player(t_player *player)
     player->prev_angle = 0;
     player->dead = 0;
     player->on_ground = 1;
+    player->grav = 1;
+    player->held = 0;
+    player->buffer = 0;
 }
 
 void    update_rotation(t_player *p)
@@ -86,7 +127,7 @@ void    update_rotation(t_player *p)
     p->prev_angle = p->angle;
     if (!p->on_ground)
     {
-        p->angle += ROTATION_SPEED * STEP;
+        p->angle += p->grav * ROTATION_SPEED * STEP;
         return ;
     }
     double diff = round(p->angle / 90.0) * 90.0 - p->angle;

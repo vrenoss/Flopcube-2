@@ -49,7 +49,7 @@ int main(void)
         SetMouseOffset(-dst.x, -dst.y);
         SetMouseScale(1 / scale, 1 / scale);
         BeginTextureMode(canvas);
-        ClearBackground(RAYWHITE);
+        ClearBackground(DARK_BG);
         draw_screen(&app);
         EndTextureMode();
         BeginDrawing();
@@ -57,7 +57,7 @@ int main(void)
         // hauteur negative : une RenderTexture est stockee a l'envers
         DrawTexturePro(canvas.texture,
             (Rectangle){0, 0, SCREEN_X, -SCREEN_Y}, dst,
-            (Vector2){0, 0}, 0.0f, WHITE);
+            (Vector2){0, 0}, 0.0f, DARK_BG);
         EndDrawing();
     }
     free_lvl(app.lvl);

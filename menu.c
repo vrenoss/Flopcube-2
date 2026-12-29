@@ -9,19 +9,19 @@ int button(t_app *app, t_btn id, Rectangle r, const char *label)
     int over = CheckCollisionPointRec(GetMousePosition(), r);
 
     if (tex.id == 0)
-        DrawRectangleRec(r, over ? SKYBLUE : DARKBLUE);
+        DrawRectangleRec(r, over ? YELLOW_HOVER : YELLOW_UI);
     else
         DrawTexturePro(tex, (Rectangle){0, 0, tex.width, tex.height}, r,
-            (Vector2){0, 0}, 0.0f, over ? LIGHTGRAY : WHITE);
+            (Vector2){0, 0}, 0.0f, over ? LIGHTGRAY : DARK_BG);
     if (tex.id == 0 || id == BTN_LEVEL)
         text_draw(label, r.x + (r.width - text_width(label, 30)) / 2,
-            r.y + (r.height - 30) / 2, 30, WHITE);
+            r.y + (r.height - 30) / 2, 30, BLACK);
     return (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT));
 }
 
 static void title(const char *text)
 {
-    text_draw(text, (SCREEN_X - text_width(text, 60)) / 2, 70, 60, DARKBLUE);
+    text_draw(text, (SCREEN_X - text_width(text, 60)) / 2, 70, 60, YELLOW_UI);
 }
 
 static void resolution_button(t_app *app)
@@ -60,7 +60,7 @@ static void resolution_button(t_app *app)
 void menu_screen(t_app *app)
 {
     text_draw("FLOPCUBE", (SCREEN_X - text_width("FLOPCUBE", 60)) / 2,
-        70, 60, DARKBLUE);
+        70, 60, YELLOW_UI);
     draw_dancing_two((SCREEN_X + text_width("FLOPCUBE", 60)) / 2 + 30, 105);
     draw_splash((SCREEN_X + text_width("FLOPCUBE", 60)) / 2 + 60, 175);
     if (button(app, BTN_PLAY,
@@ -82,7 +82,7 @@ void menu_screen(t_app *app)
         (Rectangle){490, 610, 300, 70}, "LEAVE"))
         app->screen = QUIT;
     resolution_button(app);
-    if (button(app, BTN_LEVEL, (Rectangle){490, 420, 300, 70}, "KEYS"))
+    if (button(app, BTN_KEYS, (Rectangle){490, 420, 300, 70}, "KEYS"))
         app->screen = KEYS_MENU;
 }
 
@@ -192,7 +192,7 @@ void naming_screen(t_app *app)
     if (IsKeyPressed(KEY_BACKSPACE) && len > 0)
         app->name[--len] = '\0';
     title("YOUR LEVELS");
-    DrawRectangleLines(390, 150, 500, 60, DARKBLUE);
+    DrawRectangleLines(390, 150, 500, 60, YELLOW_UI);
     text_draw(app->name, 410, 165, 30, BLACK);
     if (len == 0)
         text_draw("Level name...", 410, 165, 30, GRAY);
