@@ -33,7 +33,7 @@ static void new_attempt(t_app *app)
 static void sync_music(t_app *app)
 {
     music_start(app->lvl->music);
-    music_seek(app->level_time);
+    music_seek(app->lvl->music_offset + app->level_time);
     app->skip_frame = 1;    // le temps passe a chercher ne compte pas
 }
 
@@ -47,6 +47,14 @@ static void spawn(t_app *app)
     reset_camera(app);
     app->startpos = start != NULL;
     app->level_time = 0;
+    app->player->speed = speed_value(app->lvl->start_speed);
+    if (app->lvl->start_mode != MODE_CUBE)
+    {
+        set_mode(app->player, app->lvl->start_mode,
+            app->player->y + app->player->size / 2);
+        app->player->on_ground = 1;
+        snap_camera(app);
+    }
     if (!start)
         return ;
     app->level_time = apply_startpos(app->player, app->lvl, start);
@@ -218,17 +226,17 @@ static int menu_button(t_app *app, int y, const char *label)
 static void pause_menu(t_app *app)
 {
     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.65f));
-    centered(app->done ? "Niveau termin\u00e9 !" : "Pause", 80, 60, YELLOW_UI);
+    centered(app->done ? "Level complete!" : "Pause", 80, 60, YELLOW_UI);
     if (app->startpos)
-        centered("Startpos : aucun record enregistr\u00e9", 170, 26, ORANGE);
+        centered("Startpos: no record saved", 170, 26, ORANGE);
     else if (saved_run(app))
-        centered(TextFormat("Essais : %d    Record : %d%%    Practice : %d%%",
+        centered(TextFormat("Attempts: %d    Best: %d%%    Practice: %d%%",
                 app->stats.attempts, app->stats.best, app->stats.practice),
             170, 26, RAYWHITE);
     else
-        centered("Test depuis l'\u00e9diteur : rien n'est enregistr\u00e9",
+        centered("Testing from the editor: nothing is saved",
             170, 24, RAYWHITE);
-    if (menu_button(app, 230, app->done ? "Rejouer" : "Reprendre"))
+    if (menu_button(app, 230, app->done ? "Play again" : "Resume"))
     {
         if (app->done)
             restart(app);
@@ -236,14 +244,14 @@ static void pause_menu(t_app *app)
             set_pause(app, 0);
     }
     else if (menu_button(app, 308,
-            app->practice ? "Mode normal" : "Mode practice"))
+            app->practice ? "Normal mode" : "Practice mode"))
     {
         app->practice = !app->practice;
         restart(app);
     }
-    else if (!app->done && menu_button(app, 386, "Recommencer"))
+    else if (!app->done && menu_button(app, 386, "Restart"))
         restart(app);
-    else if (menu_button(app, 464, "Quitter")
+    else if (menu_button(app, 464, "Quit")
         || (app->done && IsKeyPressed(KEY_ESCAPE)))
         leave_play(app);
 }
@@ -268,11 +276,11 @@ static void hud(t_app *app, double player_x)
     DrawRectangle(392, 18, 496 * value / 100, 10,
         app->practice ? GREEN : YELLOW_UI);
     text_draw(TextFormat("%d%%", value), 902, 8, 26, RAYWHITE);
-    text_draw(TextFormat("Essai %d", app->attempt), 20, 36, 28, RAYWHITE);
+    text_draw(TextFormat("Attempt %d", app->attempt), 20, 36, 28, RAYWHITE);
     if (app->practice)
     {
         DrawRectangle(360, 36, 560, 30, Fade(BLACK, 0.65f));
-        centered("Practice    C : poser un checkpoint    X : retirer",
+        centered("Practice    C: place checkpoint    X: remove",
             40, 20, GREEN);
     }
 }

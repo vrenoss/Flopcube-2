@@ -1,0 +1,1298 @@
+diff --git a/app.h b/app.h
+index 30da67b..56827ea 100644
+--- a/app.h
++++ b/app.h
+@@ -73,6 +73,7 @@ typedef struct s_app
+     t_checkpoint cps[MAX_CHECKPOINTS];
+     int         nb_cps;
+     int         preview;        // musique ecoutee dans l'editeur
++    int         level_menu;     // reglages du niveau ouverts
+ } t_app;
+ 
+ int     button(t_app *app, t_btn id, Rectangle r, const char *label);
+diff --git a/assets/ui/back.png b/assets/ui/back.png
+index c0315aee969020f328e658949b429c0ed87d39b9..dcb8bad75e26b9835dff21322dc8b85a64eb1231 100644
+GIT binary patch
+literal 4886
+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
+IM6N<$f~1gV*Z=?k
+
+literal 7838
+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
+
+diff --git a/editor.c b/editor.c
+index 8cf65c8..172f39b 100644
+--- a/editor.c
++++ b/editor.c
+@@ -333,11 +333,11 @@ static int save_level(t_app *app)
+     MakeDirectory(CUSTOM_DIR);
+     if (!save_lvl(app->lvl, TextFormat(CUSTOM_DIR "/%s.lvl", app->name)))
+     {
+-        app->message = "Echec de la sauvegarde";
++        app->message = "Save failed";
+         return (0);
+     }
+-    app->message = "Sauvegarde OK";
+-    celebrate("SAUVE !");
++    app->message = "Saved";
++    celebrate("SAVED!");
+     app->saved_hash = lvl_hash(app->lvl);
+     // si les objets ont change, l'ancien record ne vaut plus
+     const char *path = TextFormat(CUSTOM_DIR "/%s.lvl", app->name);
+@@ -356,20 +356,20 @@ static void leave_editor(t_app *app)
+ 
+ static void confirm_box(t_app *app)
+ {
+-    const char *text = "Niveau non sauvegarde !";
++    const char *text = "Unsaved level!";
+ 
+     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.7f));
+     text_draw(text, (SCREEN_X - text_width(text, 40)) / 2, 200, 40, ORANGE);
+-    if (gd_button((Rectangle){390, 290, 500, 60}, "Sauvegarder et quitter", 28, 0))
++    if (gd_button((Rectangle){390, 290, 500, 60}, "Save and leave", 28, 0))
+     {
+         if (save_level(app))
+             leave_editor(app);
+         else
+             app->confirm = 0;
+     }
+-    else if (gd_button((Rectangle){390, 370, 500, 60}, "Quitter sans sauvegarder", 28, 0))
++    else if (gd_button((Rectangle){390, 370, 500, 60}, "Leave without saving", 28, 0))
+         leave_editor(app);
+-    else if (gd_button((Rectangle){390, 450, 500, 60}, "Annuler", 28, 0)
++    else if (gd_button((Rectangle){390, 450, 500, 60}, "Cancel", 28, 0)
+         || IsKeyPressed(KEY_ESCAPE))
+         app->confirm = 0;
+ }
+@@ -387,28 +387,20 @@ static int choice(Rectangle r, const char *label)
+     return (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) ? -1 : 0);
+ }
+ 
+-// couleur du fond et musique du niveau
++// bouton des reglages et choix de la musique
+ static void level_options(t_app *app)
+ {
+-    static const Color colors[] = {
+-        {0x1A, 0x1A, 0x2E, 255}, {0x28, 0x7D, 0xFF, 255},
+-        {0x7B, 0x2F, 0xF7, 255}, {0xE9, 0x3C, 0xAC, 255},
+-        {0xE5, 0x39, 0x35, 255}, {0xF5, 0x7C, 0x00, 255},
+-        {0x2E, 0x9E, 0x44, 255}, {0x00, 0x97, 0xA7, 255},
+-        {0x00, 0x00, 0x00, 255}
+-    };
+-    int count = sizeof colors / sizeof colors[0];
+-    int current = 0;
+-    int step = choice((Rectangle){8, 10, 90, 50}, "Fond");
+-
+-    for (int i = 0; i < count; i++)
+-        if (ColorToInt(colors[i]) == ColorToInt(app->lvl->bg))
+-            current = i;
+-    if (step)
+-        app->lvl->bg = colors[(current + step + count) % count];
++    if (gd_button((Rectangle){8, 10, 90, 50}, "Level", 22, 0))
++    {
++        app->level_menu = 1;
++        app->preview = 0;
++        app->painting = 0;
++        app->selecting = 0;
++    }
+     DrawRectangle(8, 62, 90, 8, app->lvl->bg);
+-    step = choice((Rectangle){104, 10, 196, 50}, app->lvl->music[0]
+-        ? GetFileNameWithoutExt(app->lvl->music) : "Aucune musique");
++    int step = choice((Rectangle){104, 10, 196, 50}, app->lvl->music[0]
++        ? GetFileNameWithoutExt(app->lvl->music) : "No music");
++
+     if (step)
+     {
+         music_next(app->lvl->music, step);
+@@ -416,30 +408,45 @@ static void level_options(t_app *app)
+     }
+ }
+ 
+-// lance ou coupe l'ecoute, depuis le debut du niveau
++// lance ou coupe l'ecoute, a partir du milieu de la vue
+ static void toggle_preview(t_app *app)
+ {
+     app->preview = !app->preview;
+     if (!app->preview)
+         return (music_stop());
++    // tout a gauche : depuis le debut du niveau
++    double time = app->scroll <= 0 ? 0 : time_at_x(app->lvl,
++            screen_pos_y(100), app->scroll + SCREEN_X / 2 / app->edit_zoom
++            - screen_pos_y(100) / 2);
++    double at = app->lvl->music_offset + time;
++
+     music_start(app->lvl->music);
+     music_once();
+-    if (music_time() < 0)
++    if (music_time() < 0 || at >= music_length())
+     {
+         app->preview = 0;
+-        celebrate("PAS DE MUSIQUE");
++        music_stop();
++        celebrate(app->lvl->music[0] ? "SONG IS OVER HERE" : "NO MUSIC");
++        return ;
+     }
++    music_seek(at);
++}
++
++// temps du niveau pendant l'ecoute
++static double preview_time(t_app *app)
++{
++    return (fmax(0, music_time() - app->lvl->music_offset));
+ }
+ 
+ // barre a l'endroit du niveau ou en est la musique, la vue la suit
+ static void playhead(t_app *app)
+ {
+-    double time = music_time();
++    double time = preview_time(app);
+     double size = screen_pos_y(100);
+ 
+     if (!app->preview)
+         return ;
+-    if (time < 0)    // fin du morceau
++    if (music_time() < 0)    // fin du morceau
+     {
+         app->preview = 0;
+         return ;
+@@ -470,6 +477,13 @@ void editor_screen(t_app *app)
+         confirm_box(app);
+         return ;
+     }
++    if (app->level_menu)
++    {
++        DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, app->lvl->bg);
++        draw_level(app);
++        level_menu(app);
++        return ;
++    }
+     static int help;
+ 
+     if (IsKeyPressed(KEY_F1) || (help && IsKeyPressed(KEY_ESCAPE)))
+@@ -490,15 +504,17 @@ void editor_screen(t_app *app)
+     // calcule la vue avant de dessiner le niveau
+     if (app->preview && music_time() >= 0)
+         app->scroll = fmax(0, x_at_time(app->lvl, screen_pos_y(100),
+-                music_time()) - SCREEN_X / 2 / app->edit_zoom);
++                preview_time(app)) - SCREEN_X / 2 / app->edit_zoom);
+     draw_level(app);
+     playhead(app);
+-    if (gd_button(LISTEN_BTN, app->preview ? "Stop" : "Ecouter", 26,
++    if (gd_button(LISTEN_BTN, app->preview ? "Stop" : "Listen", 26,
+             app->preview) || IsKeyPressed(KEY_P))
+         toggle_preview(app);
+     palette(app);
+     DrawRectangle(0, 0, SCREEN_X, 70, Fade(BLACK, 0.6f));
+     level_options(app);
++    if (app->level_menu)
++        return ;
+     // R : tourne la selection, ou a defaut l'objet a poser
+     if (action_pressed(ACT_ROTATE))
+     {
+@@ -523,21 +539,21 @@ void editor_screen(t_app *app)
+             step * (action_repeat(ACT_RIGHT) - action_repeat(ACT_LEFT)),
+             step * (action_repeat(ACT_DOWN) - action_repeat(ACT_UP)));
+     }
+-    if (gd_button((Rectangle){308, 10, 110, 50}, "Sauver", 24, 0)
++    if (gd_button((Rectangle){308, 10, 110, 50}, "Save", 24, 0)
+         || action_pressed(ACT_SAVE) || (ctrl && IsKeyPressed(KEY_S)))
+         save_level(app);
+     // KEY_W : la touche marquee Z sur un clavier AZERTY
+-    if (gd_button((Rectangle){424, 10, 110, 50}, "Annuler", 24, 0)
++    if (gd_button((Rectangle){424, 10, 110, 50}, "Undo", 24, 0)
+         || (ctrl && (IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_W))))
+         history_step(app, 0);
+-    if (gd_button((Rectangle){540, 10, 110, 50}, "Refaire", 24, 0)
++    if (gd_button((Rectangle){540, 10, 110, 50}, "Redo", 24, 0)
+         || (ctrl && IsKeyPressed(KEY_Y)))
+         history_step(app, 1);
+     // KEY_Q : la touche marquee A sur un clavier AZERTY
+     if (ctrl && (IsKeyPressed(KEY_A) || IsKeyPressed(KEY_Q)))
+         select_all(app->lvl);
+-    int copy = gd_button((Rectangle){656, 10, 100, 50}, "Copier", 24, 0);
+-    int paste = gd_button((Rectangle){762, 10, 100, 50}, "Coller", 24, 0);
++    int copy = gd_button((Rectangle){656, 10, 100, 50}, "Copy", 24, 0);
++    int paste = gd_button((Rectangle){762, 10, 100, 50}, "Paste", 24, 0);
+ 
+     if (copy || (ctrl && (IsKeyPressed(KEY_C) || IsKeyPressed(KEY_X))))
+         clip_copy(app->lvl);
+@@ -570,10 +586,10 @@ void editor_screen(t_app *app)
+     }
+     if (IsKeyPressed(KEY_HOME))
+         app->scroll = app->scroll_y = 0;
+-    int test = gd_button((Rectangle){868, 10, 100, 50}, "Tester", 24, 0);
++    int test = gd_button((Rectangle){868, 10, 100, 50}, "Test", 24, 0);
+ 
+     text_draw(app->name, 982, 10, 22, RAYWHITE);
+-    text_draw(editor_unsaved(app) ? "non sauvegard\u00e9" : "sauvegard\u00e9",
++    text_draw(editor_unsaved(app) ? "unsaved" : "saved",
+         982, 38, 20, editor_unsaved(app) ? ORANGE : GREEN);
+     draw_celebration(app);
+     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse_on_grid())
+diff --git a/editor_ui.c b/editor_ui.c
+index 7428706..a446afe 100644
+--- a/editor_ui.c
++++ b/editor_ui.c
+@@ -30,16 +30,16 @@ typedef struct s_cat
+ } t_cat;
+ 
+ static const t_cat g_cats[] = {
+-    {"Blocs", 9, {OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
++    {"Blocks", 9, {OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
+         OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_SLAB}},
+-    {"Piques", 1, {OBJ_SPIKE}},
+-    {"Orbes & pads", 4, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
++    {"Spikes", 1, {OBJ_SPIKE}},
++    {"Orbs & pads", 4, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
+         OBJ_PAD_BLUE}},
+-    {"Portails", 7, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
++    {"Portals", 7, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
+         OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO, OBJ_PORTAL_INVERT,
+         OBJ_PORTAL_NORMAL}},
+-    {"Vitesse", 3, {OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3}},
+-    {"Depart", 1, {OBJ_STARTPOS}},
++    {"Speed", 3, {OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3}},
++    {"Start", 1, {OBJ_STARTPOS}},
+ };
+ # define CATS (int)(sizeof g_cats / sizeof g_cats[0])
+ 
+@@ -92,7 +92,7 @@ void palette(t_app *app)
+             text_draw(TextFormat("%d", k + 1), s.x + 8, s.y + 5, 14, RAYWHITE);
+     }
+     text_draw(name, 790, GROUND_Y + 62, 28, BLACK);
+-    text_draw(TextFormat("%d objets    F1 : raccourcis",
++    text_draw(TextFormat("%d objects    F1: shortcuts",
+             (int)app->lvl->nb_obj), 790, GROUND_Y + 100, 20, BLACK);
+ }
+ 
+@@ -119,7 +119,7 @@ void draw_celebration(t_app *app)
+     if (lvl->nb_obj > record)
+     {
+         if (lvl->nb_obj / 50 > record / 50)
+-            celebrate(TextFormat("%d OBJETS !", (int)(lvl->nb_obj / 50 * 50)));
++            celebrate(TextFormat("%d OBJECTS!", (int)(lvl->nb_obj / 50 * 50)));
+         record = lvl->nb_obj;
+     }
+     float age = GetTime() - g_party_time;
+@@ -166,7 +166,7 @@ void clip_copy(t_lvl *lvl)
+     free(g_clip);
+     g_clip = clip;
+     g_clip_count = n;
+-    celebrate("COPIE !");
++    celebrate("COPIED!");
+ }
+ 
+ // colle avec le coin bas gauche dans la case visee, et selectionne
+@@ -203,17 +203,17 @@ void select_all(t_lvl *lvl)
+ void draw_help(void)
+ {
+     static const char *lines[] = {
+-        "Ctrl+C / X / V : copier, couper, coller",
+-        "Ctrl+D : dupliquer      Ctrl+A : tout selectionner",
+-        "Ctrl+Z / Y : annuler, refaire      Ctrl+S : sauver",
+-        "Tab / Maj+Tab : changer de categorie      1 a 9 : objet",
+-        "Origine : retour au debut      Ctrl+molette : zoom",
+-        "Maj+glisser : selection      R : tourner",
+-        "P : ecouter la musique      F1 ou Echap : fermer",
++        "Ctrl+C / X / V: copy, cut, paste",
++        "Ctrl+D: duplicate      Ctrl+A: select all",
++        "Ctrl+Z / Y: undo, redo      Ctrl+S: save",
++        "Tab / Shift+Tab: change category      1 to 9: object",
++        "Home: back to start      Ctrl+wheel: zoom",
++        "Shift+drag: select      R: rotate",
++        "P: listen from here      F1 or Esc: close",
+     };
+ 
+     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.8f));
+-    text_draw("Raccourcis", 530, 90, 46, YELLOW_UI);
++    text_draw("Shortcuts", 530, 90, 46, YELLOW_UI);
+     for (int i = 0; i < 7; i++)
+         text_draw(lines[i], 320, 190 + i * 52, 28, RAYWHITE);
+ }
+diff --git a/editor_ui.h b/editor_ui.h
+index a3b5215..a33274a 100644
+--- a/editor_ui.h
++++ b/editor_ui.h
+@@ -11,5 +11,6 @@ void    clip_copy(t_lvl *lvl);
+ void    clip_paste(t_app *app, Vector2 at);
+ void    select_all(t_lvl *lvl);
+ void    draw_help(void);
++void    level_menu(t_app *app);
+ 
+ #endif
+diff --git a/game.c b/game.c
+index 7a283a7..4d86182 100644
+--- a/game.c
++++ b/game.c
+@@ -33,7 +33,7 @@ static void new_attempt(t_app *app)
+ static void sync_music(t_app *app)
+ {
+     music_start(app->lvl->music);
+-    music_seek(app->level_time);
++    music_seek(app->lvl->music_offset + app->level_time);
+     app->skip_frame = 1;    // le temps passe a chercher ne compte pas
+ }
+ 
+@@ -47,6 +47,14 @@ static void spawn(t_app *app)
+     reset_camera(app);
+     app->startpos = start != NULL;
+     app->level_time = 0;
++    app->player->speed = speed_value(app->lvl->start_speed);
++    if (app->lvl->start_mode != MODE_CUBE)
++    {
++        set_mode(app->player, app->lvl->start_mode,
++            app->player->y + app->player->size / 2);
++        app->player->on_ground = 1;
++        snap_camera(app);
++    }
+     if (!start)
+         return ;
+     app->level_time = apply_startpos(app->player, app->lvl, start);
+@@ -218,17 +226,17 @@ static int menu_button(t_app *app, int y, const char *label)
+ static void pause_menu(t_app *app)
+ {
+     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.65f));
+-    centered(app->done ? "Niveau termin\u00e9 !" : "Pause", 80, 60, YELLOW_UI);
++    centered(app->done ? "Level complete!" : "Pause", 80, 60, YELLOW_UI);
+     if (app->startpos)
+-        centered("Startpos : aucun record enregistr\u00e9", 170, 26, ORANGE);
++        centered("Startpos: no record saved", 170, 26, ORANGE);
+     else if (saved_run(app))
+-        centered(TextFormat("Essais : %d    Record : %d%%    Practice : %d%%",
++        centered(TextFormat("Attempts: %d    Best: %d%%    Practice: %d%%",
+                 app->stats.attempts, app->stats.best, app->stats.practice),
+             170, 26, RAYWHITE);
+     else
+-        centered("Test depuis l'\u00e9diteur : rien n'est enregistr\u00e9",
++        centered("Testing from the editor: nothing is saved",
+             170, 24, RAYWHITE);
+-    if (menu_button(app, 230, app->done ? "Rejouer" : "Reprendre"))
++    if (menu_button(app, 230, app->done ? "Play again" : "Resume"))
+     {
+         if (app->done)
+             restart(app);
+@@ -236,14 +244,14 @@ static void pause_menu(t_app *app)
+             set_pause(app, 0);
+     }
+     else if (menu_button(app, 308,
+-            app->practice ? "Mode normal" : "Mode practice"))
++            app->practice ? "Normal mode" : "Practice mode"))
+     {
+         app->practice = !app->practice;
+         restart(app);
+     }
+-    else if (!app->done && menu_button(app, 386, "Recommencer"))
++    else if (!app->done && menu_button(app, 386, "Restart"))
+         restart(app);
+-    else if (menu_button(app, 464, "Quitter")
++    else if (menu_button(app, 464, "Quit")
+         || (app->done && IsKeyPressed(KEY_ESCAPE)))
+         leave_play(app);
+ }
+@@ -268,11 +276,11 @@ static void hud(t_app *app, double player_x)
+     DrawRectangle(392, 18, 496 * value / 100, 10,
+         app->practice ? GREEN : YELLOW_UI);
+     text_draw(TextFormat("%d%%", value), 902, 8, 26, RAYWHITE);
+-    text_draw(TextFormat("Essai %d", app->attempt), 20, 36, 28, RAYWHITE);
++    text_draw(TextFormat("Attempt %d", app->attempt), 20, 36, 28, RAYWHITE);
+     if (app->practice)
+     {
+         DrawRectangle(360, 36, 560, 30, Fade(BLACK, 0.65f));
+-        centered("Practice    C : poser un checkpoint    X : retirer",
++        centered("Practice    C: place checkpoint    X: remove",
+             40, 20, GREEN);
+     }
+ }
+diff --git a/keys.c b/keys.c
+index 131d992..fc5bd22 100644
+--- a/keys.c
++++ b/keys.c
+@@ -14,21 +14,21 @@ typedef struct s_bind
+ } t_bind;
+ 
+ static const t_bind g_binds[ACT_COUNT] = {
+-    [ACT_UP] = {"Deplacer en haut", EDIT, {KEY_W}},
+-    [ACT_DOWN] = {"Deplacer en bas", EDIT, {KEY_S}},
+-    [ACT_LEFT] = {"Deplacer a gauche", EDIT, {KEY_A}},
+-    [ACT_RIGHT] = {"Deplacer a droite", EDIT, {KEY_D}},
+-    [ACT_SCROLL_LEFT] = {"Defiler a gauche", EDIT, {KEY_LEFT}},
+-    [ACT_SCROLL_RIGHT] = {"Defiler a droite", EDIT, {KEY_RIGHT}},
+-    [ACT_ROTATE] = {"Tourner", EDIT, {KEY_R}},
+-    [ACT_DELETE] = {"Effacer", EDIT, {KEY_DELETE, KEY_BACKSPACE}},
+-    [ACT_SAVE] = {"Sauvegarder", EDIT, {KEY_F5}},
++    [ACT_UP] = {"Move up", EDIT, {KEY_W}},
++    [ACT_DOWN] = {"Move down", EDIT, {KEY_S}},
++    [ACT_LEFT] = {"Move left", EDIT, {KEY_A}},
++    [ACT_RIGHT] = {"Move right", EDIT, {KEY_D}},
++    [ACT_SCROLL_LEFT] = {"Scroll left", EDIT, {KEY_LEFT}},
++    [ACT_SCROLL_RIGHT] = {"Scroll right", EDIT, {KEY_RIGHT}},
++    [ACT_ROTATE] = {"Rotate", EDIT, {KEY_R}},
++    [ACT_DELETE] = {"Delete", EDIT, {KEY_DELETE, KEY_BACKSPACE}},
++    [ACT_SAVE] = {"Save", EDIT, {KEY_F5}},
+     [ACT_HITBOX] = {"Hitbox", ALL, {KEY_H}},
+-    [ACT_TEST] = {"Tester le niveau", EDIT, {KEY_ENTER}},
+-    [ACT_JUMP] = {"Sauter", GAME, {KEY_SPACE}},
+-    [ACT_FULLSCREEN] = {"Plein ecran", ALL, {KEY_F11}},
+-    [ACT_CHECKPOINT] = {"Poser un checkpoint", GAME, {KEY_C}},
+-    [ACT_UNCHECKPOINT] = {"Retirer un checkpoint", GAME, {KEY_X}},
++    [ACT_TEST] = {"Test level", EDIT, {KEY_ENTER}},
++    [ACT_JUMP] = {"Jump", GAME, {KEY_SPACE}},
++    [ACT_FULLSCREEN] = {"Fullscreen", ALL, {KEY_F11}},
++    [ACT_CHECKPOINT] = {"Place checkpoint", GAME, {KEY_C}},
++    [ACT_UNCHECKPOINT] = {"Remove checkpoint", GAME, {KEY_X}},
+ };
+ 
+ static int g_keys[ACT_COUNT][SLOTS];
+@@ -130,16 +130,16 @@ static const char *key_name(int key)
+         return TextFormat("F%d", key - KEY_F1 + 1);
+     switch (key)
+     {
+-        case KEY_SPACE: return "Espace";
+-        case KEY_ENTER: return "Entree";
+-        case KEY_DELETE: return "Suppr";
+-        case KEY_BACKSPACE: return "Retour";
++        case KEY_SPACE: return "Space";
++        case KEY_ENTER: return "Enter";
++        case KEY_DELETE: return "Del";
++        case KEY_BACKSPACE: return "Backspace";
+         case KEY_TAB: return "Tab";
+-        case KEY_UP: return "Haut";
+-        case KEY_DOWN: return "Bas";
+-        case KEY_LEFT: return "Gauche";
+-        case KEY_RIGHT: return "Droite";
+-        default: return TextFormat("Touche %d", key);
++        case KEY_UP: return "Up";
++        case KEY_DOWN: return "Down";
++        case KEY_LEFT: return "Left";
++        case KEY_RIGHT: return "Right";
++        default: return TextFormat("Key %d", key);
+     }
+ }
+ 
+@@ -148,8 +148,8 @@ void keys_screen(t_app *app)
+     Vector2 mouse = GetMousePosition();
+ 
+     text_draw("OPTIONS", 540, 20, 40, YELLOW_UI);
+-    text_draw("clic : changer   clic droit : vider   "
+-        "(clavier AZERTY : W = Z, A = Q)", 320, 68, 18, GRAY);
++    text_draw("click: change   right click: clear   "
++        "(AZERTY keyboard : W = Z, A = Q)", 320, 68, 18, GRAY);
+     for (int a = 0; a < ACT_COUNT; a++)
+     {
+         int y = 100 + a * 35;
+@@ -192,12 +192,12 @@ void keys_screen(t_app *app)
+         return ;
+     }
+     resolution_button(app);
+-    if (button(app, BTN_LEVEL, (Rectangle){920, 640, 300, 60}, "PAR DEFAUT"))
++    if (button(app, BTN_LEVEL, (Rectangle){920, 640, 300, 60}, "DEFAULTS"))
+     {
+         default_keys();
+         save_keys();
+     }
+-    if (button(app, BTN_BACK, (Rectangle){40, 640, 200, 60}, "RETOUR")
++    if (button(app, BTN_BACK, (Rectangle){40, 640, 200, 60}, "BACK")
+         || IsKeyPressed(KEY_ESCAPE))
+         app->screen = MENU;
+ }
+diff --git a/level_menu.c b/level_menu.c
+new file mode 100644
+index 0000000..49fdbfd
+--- /dev/null
++++ b/level_menu.c
+@@ -0,0 +1,154 @@
++#include "editor_ui.h"
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++#define WHEEL_R 140
++#define WHEEL (Vector2){290, 270}
++#define SLIDER (Rectangle){150, 440, 280, 30}
++#define FIELD (Rectangle){600, 250, 200, 56}
++
++// roue des couleurs (teinte = angle, saturation = rayon) et luminosite
++static void color_picker(t_lvl *lvl)
++{
++    static Texture2D wheel;
++    static int drag;    // 1 : roue, 2 : luminosite
++    Vector2 m = GetMousePosition();
++    Vector3 hsv = ColorToHSV(lvl->bg);
++
++    if (!wheel.id)
++    {
++        Image img = GenImageColor(2 * WHEEL_R, 2 * WHEEL_R, BLANK);
++
++        for (int y = 0; y < 2 * WHEEL_R; y++)
++            for (int x = 0; x < 2 * WHEEL_R; x++)
++            {
++                float dx = x - WHEEL_R;
++                float dy = y - WHEEL_R;
++                float r = sqrtf(dx * dx + dy * dy) / WHEEL_R;
++
++                if (r <= 1)
++                    ImageDrawPixel(&img, x, y, ColorFromHSV(
++                        fmodf(atan2f(dy, dx) * RAD2DEG + 360, 360), r, 1));
++            }
++        wheel = LoadTextureFromImage(img);
++        UnloadImage(img);
++    }
++    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
++        drag = CheckCollisionPointCircle(m, WHEEL, WHEEL_R) ? 1
++            : CheckCollisionPointRec(m, SLIDER) ? 2 : 0;
++    if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
++        drag = 0;
++    if (drag == 1)
++    {
++        float dx = m.x - WHEEL.x;
++        float dy = m.y - WHEEL.y;
++
++        lvl->bg = ColorFromHSV(fmodf(atan2f(dy, dx) * RAD2DEG + 360, 360),
++            fminf(1, sqrtf(dx * dx + dy * dy) / WHEEL_R),
++            hsv.z < 0.15f ? 1 : hsv.z);
++    }
++    if (drag == 2)
++        lvl->bg = ColorFromHSV(hsv.x, hsv.y,
++            fminf(1, fmaxf(0, (m.x - SLIDER.x) / SLIDER.width)));
++    hsv = ColorToHSV(lvl->bg);
++    DrawTexture(wheel, WHEEL.x - WHEEL_R, WHEEL.y - WHEEL_R, WHITE);
++    float a = hsv.x * DEG2RAD;
++    Vector2 dot = {WHEEL.x + cosf(a) * hsv.y * WHEEL_R,
++        WHEEL.y + sinf(a) * hsv.y * WHEEL_R};
++
++    DrawCircleLinesV(dot, 9, BLACK);
++    DrawCircleLinesV(dot, 7, WHITE);
++    DrawRectangleGradientH(SLIDER.x, SLIDER.y, SLIDER.width, SLIDER.height,
++        BLACK, ColorFromHSV(hsv.x, hsv.y, 1));
++    DrawRectangle(SLIDER.x + hsv.z * SLIDER.width - 3, SLIDER.y - 4, 6,
++        SLIDER.height + 8, RAYWHITE);
++    DrawRectangle(150, 490, 120, 50, lvl->bg);
++    DrawRectangleLines(150, 490, 120, 50, RAYWHITE);
++    if (gd_button((Rectangle){290, 490, 140, 50}, "Default", 22, 0))
++        lvl->bg = BG_DEFAULT;
++}
++
++static void set_offset(t_lvl *lvl, double value)
++{
++    value = value > 0 ? fmin(value, 3600) : 0;
++    lvl->music_offset = round(value * 1000) / 1000;
++}
++
++// champ des secondes (point ou virgule) et boutons -/+
++static int offset_field(t_lvl *lvl)
++{
++    static char text[16];
++    static int len;
++    static int typing;
++    static const float steps[] = {-1, -0.1f, 0.1f, 1};
++    static const char *labels[] = {"-1", "-0.1", "+0.1", "+1"};
++    int over = CheckCollisionPointRec(GetMousePosition(), FIELD);
++    int c;
++
++    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
++    {
++        typing = over;
++        if (over)    // clic : on retape la valeur
++            text[len = 0] = '\0';
++    }
++    while ((c = GetCharPressed()) > 0)
++        if (typing && len < 8 && ((c >= '0' && c <= '9')
++                || c == '.' || c == ','))
++        {
++            text[len++] = c == ',' ? '.' : c;
++            text[len] = '\0';
++            set_offset(lvl, atof(text));
++        }
++    if (typing && len && IsKeyPressed(KEY_BACKSPACE))
++    {
++        text[--len] = '\0';
++        set_offset(lvl, atof(text));
++    }
++    for (int i = 0; i < 4; i++)
++        if (gd_button((Rectangle){816 + i * 90, 253, 82, 50}, labels[i], 24, 0))
++        {
++            set_offset(lvl, lvl->music_offset + steps[i]);
++            typing = 0;
++        }
++    DrawRectangleRec(FIELD, RAYWHITE);
++    DrawRectangleLinesEx(FIELD, 4, typing ? ORANGE : YELLOW_UI);
++    text_draw(typing ? TextFormat("%s_", text)
++        : TextFormat("%.7g s", lvl->music_offset), 616, 263, 30, BLACK);
++    int done = typing && IsKeyPressed(KEY_ENTER);
++
++    if (done)
++        typing = 0;
++    return (typing || done);
++}
++
++void level_menu(t_app *app)
++{
++    static const char *speeds[] = {"1x", "2x", "3x"};
++    static const char *modes[] = {"Cube", "Ship", "Ball", "Wave", "UFO"};
++    t_lvl *lvl = app->lvl;
++
++    DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.75f));
++    text_draw("Level settings", 490, 30, 46, YELLOW_UI);
++    text_draw("Background color", 165, 90, 26, RAYWHITE);
++    color_picker(lvl);
++    text_draw("Music (click to change)", 600, 100, 26, RAYWHITE);
++    if (gd_button((Rectangle){600, 135, 560, 50}, lvl->music[0]
++            ? GetFileNameWithoutExt(lvl->music) : "No music", 24, 0))
++        music_next(lvl->music, 1);
++    text_draw("Music starts at (seconds)", 600, 215, 26, RAYWHITE);
++    offset_field(lvl);
++    text_draw("Starting speed", 600, 340, 26, RAYWHITE);
++    for (int i = 0; i < 3; i++)
++        if (gd_button((Rectangle){600 + i * 114, 375, 104, 50}, speeds[i], 24,
++                lvl->start_speed == i))
++            lvl->start_speed = i;
++    text_draw("Starting gamemode", 600, 455, 26, RAYWHITE);
++    for (int i = 0; i < 5; i++)
++        if (gd_button((Rectangle){600 + i * 114, 490, 104, 50}, modes[i], 24,
++                lvl->start_mode == i))
++            lvl->start_mode = i;
++    if (gd_button((Rectangle){490, 610, 300, 60}, "Done", 30, 0)
++        || IsKeyPressed(KEY_ESCAPE))
++        app->level_menu = 0;
++}
+diff --git a/lvl.c b/lvl.c
+index c2a9a34..a295db4 100644
+--- a/lvl.c
++++ b/lvl.c
+@@ -34,6 +34,9 @@ t_lvl *create_lvl(char *name)
+     lvl->name = name;
+     lvl->bg = BG_DEFAULT;
+     lvl->music[0] = '\0';
++    lvl->music_offset = 0;
++    lvl->start_speed = 0;
++    lvl->start_mode = 0;
+     return lvl;
+ }
+ 
+@@ -67,6 +70,16 @@ unsigned long long lvl_hash(const t_lvl *lvl)
+         hash = (hash ^ bg[k]) * 1099511628211ULL;
+     for (const char *c = lvl->music; *c; c++)
+         hash = (hash ^ (unsigned char)*c) * 1099511628211ULL;
++    // seulement si modifies : les anciens records restent valables
++    if (lvl->music_offset > 0 || lvl->start_speed || lvl->start_mode)
++    {
++        const unsigned long long start[3] = {
++            (unsigned long long)(lvl->music_offset * 1000 + 0.5f),
++            lvl->start_speed, lvl->start_mode};
++
++        for (int k = 0; k < 3; k++)
++            hash = (hash ^ start[k]) * 1099511628211ULL;
++    }
+     return (hash);
+ }
+ 
+diff --git a/lvl.h b/lvl.h
+index 6d9d26d..38a7b83 100644
+--- a/lvl.h
++++ b/lvl.h
+@@ -17,6 +17,9 @@ typedef struct s_lvl
+     char    *name;
+     Color   bg;
+     char    music[MUSIC_NAME];  // fichier de assets/musics, "" = aucune
++    float   music_offset;       // seconde du morceau au debut du niveau
++    int     start_speed;        // 0, 1, 2 = 1x, 2x, 3x
++    int     start_mode;         // t_mode au depart
+ } t_lvl;
+ 
+ void    add_obj(t_obj *obj, t_lvl *lvl);
+diff --git a/lvl_file.c b/lvl_file.c
+index 3c6aa7f..1dd8bc7 100644
+--- a/lvl_file.c
++++ b/lvl_file.c
+@@ -1,5 +1,6 @@
+ #include "lvl.h"
+ #include "screen.h"
++#include "player.h"
+ #include <math.h>
+ #include <stdint.h>
+ #include <stdio.h>
+@@ -13,10 +14,12 @@
+ **     x u32 | hauteur u16 (en dixiemes de case, 0 = sol) | type u8
+ **   en version 3, puis : fond r g b | longueur u8 | nom de la musique
+ **   (le CRC32 couvre alors aussi cette fin)
++**   en version 4, puis : debut de la musique (ms) u32 | vitesse u8 | mode u8
+ **   version 1 (encore lue) : colonne u16 | ligne u8 | type u8
+ **   octet type : 6 bits de type, puis 2 bits de rotation (poids forts)
+ */
+-#define VERSION 3
++#define VERSION 4
++#define START 6     // v4 : debut musique en ms u32, vitesse u8, mode u8
+ #define META 4      // r, g, b, longueur du nom
+ #define OBJ_SIZE 7
+ #define HEADER 14
+@@ -69,16 +72,20 @@ t_lvl *load_lvl(const char *path)
+         goto end;
+     size = version == 1 ? 4 : OBJ_SIZE;
+     len = (size_t)count * size;
+-    data = malloc(len + META + MUSIC_NAME);
++    data = malloc(len + META + MUSIC_NAME + START);
+     if (!data)
+         goto end;
+-    got = fread(data, 1, len + META + MUSIC_NAME, file);
++    got = fread(data, 1, len + META + MUSIC_NAME + START, file);
+     if (version >= 3)
+     {
+         if (got < len + META || data[len + 3] >= MUSIC_NAME
+             || got < len + META + data[len + 3])
+             goto end;
+         extra = META + data[len + 3];
++        if (version >= 4)
++            extra += START;
++        if (got < len + extra)
++            goto end;
+     }
+     if (got < len || crc32(data, len + extra) != get(head + 10, 4))
+         goto end;
+@@ -89,6 +96,14 @@ t_lvl *load_lvl(const char *path)
+         memcpy(lvl->music, data + len + META, data[len + 3]);
+         lvl->music[data[len + 3]] = '\0';
+     }
++    if (lvl && version >= 4)
++    {
++        const uint8_t *in = data + len + extra - START;
++
++        lvl->music_offset = get(in, 4) / 1000.0f;
++        lvl->start_speed = in[4] < 3 ? in[4] : 0;
++        lvl->start_mode = in[5] <= MODE_UFO ? in[5] : 0;
++    }
+     for (uint32_t i = 0; lvl && i < count; i++)
+     {
+         const uint8_t *in = data + i * size;
+@@ -111,7 +126,7 @@ int save_lvl(const t_lvl *lvl, const char *path)
+ {
+     size_t len = lvl->nb_obj * OBJ_SIZE;
+     size_t name = strlen(lvl->music);
+-    size_t total = len + META + name;
++    size_t total = len + META + name + START;
+     uint8_t *data = malloc(total);
+     uint8_t head[HEADER] = "FCLV";
+     double b = screen_pos_x(100);
+@@ -136,6 +151,9 @@ int save_lvl(const t_lvl *lvl, const char *path)
+     data[len + 2] = lvl->bg.b;
+     data[len + 3] = name;
+     memcpy(data + len + META, lvl->music, name);
++    put(data + total - START, (uint32_t)lround(lvl->music_offset * 1000.0), 4);
++    data[total - 2] = lvl->start_speed;
++    data[total - 1] = lvl->start_mode;
+     put(head + 4, VERSION, 2);
+     put(head + 6, lvl->nb_obj, 4);
+     put(head + 10, crc32(data, total), 4);
+diff --git a/menu.c b/menu.c
+index 6532172..e3b8448 100644
+--- a/menu.c
++++ b/menu.c
+@@ -31,8 +31,8 @@ void resolution_button(t_app *app)
+     };
+     int count = sizeof sizes / sizeof sizes[0];
+     int full = IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);
+-    const char *label = full ? "Plein ecran"
+-        : TextFormat("Ecran : %dx%d", GetScreenWidth(), GetScreenHeight());
++    const char *label = full ? "Fullscreen"
++        : TextFormat("Screen: %dx%d", GetScreenWidth(), GetScreenHeight());
+ 
+     if (!gd_button((Rectangle){490, 640, 300, 60}, label, 28, 0))
+         return ;
+@@ -79,7 +79,7 @@ void menu_screen(t_app *app)
+         app->screen = NAMING;
+     }
+     if (button(app, BTN_QUIT,
+-        (Rectangle){490, 520, 300, 70}, "LEAVE"))
++        (Rectangle){490, 520, 300, 70}, "QUIT"))
+         app->screen = QUIT;
+     if (gd_button((Rectangle){490, 420, 300, 70}, "options", 44, 0))
+         app->screen = KEYS_MENU;
+@@ -111,13 +111,13 @@ static int level_list(t_app *app, const char *dir, int top, int rows,
+         }
+         t_stats s = stats_read(file);
+ 
+-        text_draw(TextFormat("%d essais", s.attempts), 908, top + i * 72 + 6,
++        text_draw(TextFormat("%d attempts", s.attempts), 908, top + i * 72 + 6,
+             20, RAYWHITE);
+-        text_draw(TextFormat("record %d%%", s.best), 908, top + i * 72 + 32,
++        text_draw(TextFormat("best %d%%", s.best), 908, top + i * 72 + 32,
+             20, YELLOW_UI);
+     }
+     if (files.count == 0)
+-        text_draw("Aucun niveau", 550, top + 20, 30, GRAY);
++        text_draw("No levels", 550, top + 20, 30, GRAY);
+     UnloadDirectoryFiles(files);
+     return (clicked);
+ }
+@@ -126,7 +126,7 @@ void select_screen(t_app *app)
+ {
+     char path[512];
+ 
+-    title("NIVEAUX");
++    title("LEVELS");
+     if (button(app, BTN_OFFICIAL, (Rectangle){320, 150, 300, 60}, "Main Levels"))
+     {
+         app->custom = 0;
+@@ -148,7 +148,7 @@ void select_screen(t_app *app)
+         if (app->lvl)
+             start_play(app, SELECT);
+         else
+-            app->message = "Fichier de niveau invalide";
++            app->message = "Invalid level file";
+     }
+     text_draw(app->message, 390, 605, 25, RED);
+     if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "BACK")
+@@ -165,7 +165,7 @@ static void open_editor(t_app *app)
+     app->lvl = FileExists(path) ? load_lvl(path) : create_lvl("lvl");
+     if (!app->lvl)
+     {
+-        app->message = "Fichier de niveau invalide";
++        app->message = "Invalid level file";
+         return ;
+     }
+     app->scroll = 0;
+@@ -179,6 +179,7 @@ static void open_editor(t_app *app)
+     app->scroll_y = 0;
+     app->saved_hash = lvl_hash(app->lvl);
+     app->confirm = 0;
++    app->level_menu = 0;
+     history_reset(app);
+ }
+ 
+@@ -200,7 +201,7 @@ void naming_screen(t_app *app)
+     }
+     if (IsKeyPressed(KEY_BACKSPACE) && len > 0)
+         app->name[--len] = '\0';
+-    title("Tes niveaux");
++    title("Your levels");
+     DrawRectangleRounded((Rectangle){260, 150, 760, 480}, 0.04f, 8,
+         Fade(BLACK, 0.35f));
+     Rectangle box = {390, 170, 500, 60};
+@@ -209,18 +210,18 @@ void naming_screen(t_app *app)
+ 
+     DrawRectangleRec(box, RAYWHITE);
+     DrawRectangleLinesEx(box, 4, YELLOW_UI);
+-    text_draw(len ? app->name : "Nom du niveau...", 410, 184, 30,
++    text_draw(len ? app->name : "Level name...", 410, 184, 30,
+         len ? BLACK : GRAY);
+     if ((int)(GetTime() * 2) % 2)    // curseur clignotant
+         DrawRectangle(len ? 412 + text_width(app->name, 30) : 406, 182,
+             3, 36, BLACK);
+     if ((button(app, BTN_LEVEL, (Rectangle){490, 245, 300, 60},
+-                exists ? "Ouvrir" : "Cr\u00e9er")
++                exists ? "Open" : "Create")
+             || IsKeyPressed(KEY_ENTER)) && len > 0)
+         open_editor(app);
+     char path[512];
+ 
+-    text_draw("Ou reprends un niveau :", 390, 312, 22, RAYWHITE);
++    text_draw("Or continue a level:", 390, 312, 22, RAYWHITE);
+     if (app->screen == NAMING
+         && level_list(app, CUSTOM_DIR, 345, 4, path, sizeof path))
+     {
+diff --git a/music.c b/music.c
+index 5a8bbba..665e4b0 100644
+--- a/music.c
++++ b/music.c
+@@ -96,6 +96,11 @@ void music_once(void)
+     g_music.looping = false;
+ }
+ 
++double music_length(void)
++{
++    return (g_playing ? GetMusicTimeLength(g_music) : 0);
++}
++
+ double music_time(void)
+ {
+     if (!g_playing || !IsMusicStreamPlaying(g_music))
+diff --git a/music.h b/music.h
+index e127426..1c188de 100644
+--- a/music.h
++++ b/music.h
+@@ -10,6 +10,7 @@ void    music_update(void);
+ void    music_pause(int paused);
+ void    music_seek(double seconds);
+ void    music_once(void);     // sans boucle
++double  music_length(void);   // 0 si rien ne joue
+ double  music_time(void);     // -1 si rien ne joue
+ void    music_next(char *name, int step);
+ 
+diff --git a/obj.c b/obj.c
+index d9ad13a..26099d6 100644
+--- a/obj.c
++++ b/obj.c
+@@ -3,45 +3,45 @@
+ 
+ // img et hit : x, y, largeur, hauteur en fraction d'une case
+ static const t_def g_defs[OBJ_COUNT] = {
+-    [OBJ_BLOCK1] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK1, KIND_SOLID},
+-    [OBJ_BLOCK2] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK2, KIND_SOLID},
+-    [OBJ_BLOCK3] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK3, KIND_SOLID},
+-    [OBJ_BLOCK4] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK4, KIND_SOLID},
+-    [OBJ_BLOCK5] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK5, KIND_SOLID},
+-    [OBJ_BLOCK6] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK6, KIND_SOLID},
+-    [OBJ_BLOCK7] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 0, 0}, TEX_BLOCK7, KIND_SOLID},
+-    [OBJ_BLOCK8] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK8, KIND_SOLID},
+-    [OBJ_SPIKE] = {"pique", 1, {0, 0, 1, 1}, {0.4, 0.3, 0.2, 0.4}, TEX_SPIKE, KIND_SOLID},
+-    [OBJ_SLAB] = {"demi-bloc", 0, {0, 0, 1, 1}, {0, 0.5, 1, 0.5}, TEX_SLAB, KIND_SOLID},
+-    [OBJ_PAD_YELLOW] = {"pad jaune", 0, {0, 0, 1, 1},
++    [OBJ_BLOCK1] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK1, KIND_SOLID},
++    [OBJ_BLOCK2] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK2, KIND_SOLID},
++    [OBJ_BLOCK3] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK3, KIND_SOLID},
++    [OBJ_BLOCK4] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK4, KIND_SOLID},
++    [OBJ_BLOCK5] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK5, KIND_SOLID},
++    [OBJ_BLOCK6] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK6, KIND_SOLID},
++    [OBJ_BLOCK7] = {"block", 0, {0, 0, 1, 1}, {0, 0, 0, 0}, TEX_BLOCK7, KIND_SOLID},
++    [OBJ_BLOCK8] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK8, KIND_SOLID},
++    [OBJ_SPIKE] = {"spike", 1, {0, 0, 1, 1}, {0.4, 0.3, 0.2, 0.4}, TEX_SPIKE, KIND_SOLID},
++    [OBJ_SLAB] = {"slab", 0, {0, 0, 1, 1}, {0, 0.5, 1, 0.5}, TEX_SLAB, KIND_SOLID},
++    [OBJ_PAD_YELLOW] = {"yellow pad", 0, {0, 0, 1, 1},
+         {0.08, 0.87, 0.84, 0.13}, TEX_PAD_YELLOW, KIND_PAD_YELLOW},
+-    [OBJ_PAD_BLUE] = {"pad bleu", 0, {0, 0, 1, 1},
++    [OBJ_PAD_BLUE] = {"blue pad", 0, {0, 0, 1, 1},
+         {0.08, 0.87, 0.84, 0.13}, TEX_PAD_BLUE, KIND_PAD_BLUE},
+-    [OBJ_ORB_YELLOW] = {"orb jaune", 0, {0, 0, 1, 1},
++    [OBJ_ORB_YELLOW] = {"yellow orb", 0, {0, 0, 1, 1},
+         {-0.1, -0.1, 1.2, 1.2}, TEX_ORB_YELLOW, KIND_ORB_YELLOW},
+-    [OBJ_ORB_BLUE] = {"orb bleue", 0, {0, 0, 1, 1},
++    [OBJ_ORB_BLUE] = {"blue orb", 0, {0, 0, 1, 1},
+         {-0.1, -0.1, 1.2, 1.2}, TEX_ORB_BLUE, KIND_ORB_BLUE},
+-    [OBJ_PORTAL_INVERT] = {"portail inversion", 0, {0, -1, 1, 2},
++    [OBJ_PORTAL_INVERT] = {"gravity portal", 0, {0, -1, 1, 2},
+         {0.15, -1, 0.7, 2}, TEX_PORTAL_INVERT, KIND_PORTAL_INVERT},
+-    [OBJ_PORTAL_NORMAL] = {"portail normal", 0, {0, -1, 1, 2},
++    [OBJ_PORTAL_NORMAL] = {"normal portal", 0, {0, -1, 1, 2},
+         {0.15, -1, 0.7, 2}, TEX_PORTAL_NORMAL, KIND_PORTAL_NORMAL},
+-    [OBJ_PORTAL_CUBE] = {"portail cube", 0, {0, -1, 1, 2},
++    [OBJ_PORTAL_CUBE] = {"cube portal", 0, {0, -1, 1, 2},
+         {0.15, -1, 0.7, 2}, TEX_PORTAL_CUBE, KIND_PORTAL_CUBE},
+-    [OBJ_PORTAL_SHIP] = {"portail ship", 0, {0, -1, 1, 2},
++    [OBJ_PORTAL_SHIP] = {"ship portal", 0, {0, -1, 1, 2},
+         {0.15, -1, 0.7, 2}, TEX_PORTAL_SHIP, KIND_PORTAL_SHIP},
+-    [OBJ_PORTAL_BALL] = {"portail ball", 0, {0, -1, 1, 2},
++    [OBJ_PORTAL_BALL] = {"ball portal", 0, {0, -1, 1, 2},
+         {0.15, -1, 0.7, 2}, TEX_PORTAL_BALL, KIND_PORTAL_BALL},
+-    [OBJ_PORTAL_WAVE] = {"portail wave", 0, {0, -1, 1, 2},
++    [OBJ_PORTAL_WAVE] = {"wave portal", 0, {0, -1, 1, 2},
+         {0.15, -1, 0.7, 2}, TEX_PORTAL_WAVE, KIND_PORTAL_WAVE},
+-    [OBJ_PORTAL_UFO] = {"portail ufo", 0, {0, -1, 1, 2},
++    [OBJ_PORTAL_UFO] = {"ufo portal", 0, {0, -1, 1, 2},
+         {0.15, -1, 0.7, 2}, TEX_PORTAL_UFO, KIND_PORTAL_UFO},
+     [OBJ_STARTPOS] = {"startpos", 0, {0, 0, 1, 1}, {0, 0, 0, 0},
+         TEX_STARTPOS, KIND_STARTPOS},
+-    [OBJ_SPEED_1] = {"vitesse 1x", 0, {0, 0, 1, 1},
++    [OBJ_SPEED_1] = {"speed 1x", 0, {0, 0, 1, 1},
+         {0.1, 0, 0.8, 1}, TEX_SPEED_1, KIND_SPEED_1},
+-    [OBJ_SPEED_2] = {"vitesse 2x", 0, {0, 0, 1, 1},
++    [OBJ_SPEED_2] = {"speed 2x", 0, {0, 0, 1, 1},
+         {0.1, 0, 0.8, 1}, TEX_SPEED_2, KIND_SPEED_2},
+-    [OBJ_SPEED_3] = {"vitesse 3x", 0, {0, 0, 1, 1},
++    [OBJ_SPEED_3] = {"speed 3x", 0, {0, 0, 1, 1},
+         {0.1, 0, 0.8, 1}, TEX_SPEED_3, KIND_SPEED_3},
+ };
+ 
+diff --git a/startpos.c b/startpos.c
+index 7138a50..ccc51d2 100644
+--- a/startpos.c
++++ b/startpos.c
+@@ -1,6 +1,11 @@
+ #include "startpos.h"
+ #include <stdlib.h>
+ 
++double speed_value(int index)
++{
++    return (index == 2 ? SPEED_3 : index == 1 ? SPEED_2 : SPEED_1);
++}
++
+ typedef struct s_event
+ {
+     double          x;      // x du joueur quand il touche le portail
+@@ -83,7 +88,7 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
+ double x_at_time(const t_lvl *lvl, double size, double time)
+ {
+     double x = PLAYER_SCREEN_X;
+-    double speed = SPEED_1;
++    double speed = speed_value(lvl->start_speed);
+ 
+     while (1)
+     {
+@@ -112,3 +117,23 @@ double x_at_time(const t_lvl *lvl, double size, double time)
+             : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
+     }
+ }
++
++// inverse de x_at_time, par dichotomie (x augmente toujours avec le temps)
++double time_at_x(const t_lvl *lvl, double size, double x)
++{
++    double low = 0;
++    double high = (x - PLAYER_SCREEN_X) / screen_pos_x(SPEED_1);
++
++    if (high <= 0)
++        return (0);
++    for (int i = 0; i < 40; i++)
++    {
++        double mid = (low + high) / 2;
++
++        if (x_at_time(lvl, size, mid) < x)
++            low = mid;
++        else
++            high = mid;
++    }
++    return (low);
++}
+diff --git a/startpos.h b/startpos.h
+index fcb8ada..86a267f 100644
+--- a/startpos.h
++++ b/startpos.h
+@@ -12,4 +12,8 @@ double  apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start);
+ // position du joueur dans le niveau apres "time" secondes de musique
+ double  x_at_time(const t_lvl *lvl, double size, double time);
+ 
++// instant du niveau ou le joueur arrive en x
++double  time_at_x(const t_lvl *lvl, double size, double x);
++double  speed_value(int index);
++
+ #endif

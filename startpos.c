@@ -1,6 +1,11 @@
 #include "startpos.h"
 #include <stdlib.h>
 
+double speed_value(int index)
+{
+    return (index == 2 ? SPEED_3 : index == 1 ? SPEED_2 : SPEED_1);
+}
+
 typedef struct s_event
 {
     double          x;      // x du joueur quand il touche le portail
@@ -83,7 +88,7 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
 double x_at_time(const t_lvl *lvl, double size, double time)
 {
     double x = PLAYER_SCREEN_X;
-    double speed = SPEED_1;
+    double speed = speed_value(lvl->start_speed);
 
     while (1)
     {
@@ -111,4 +116,24 @@ double x_at_time(const t_lvl *lvl, double size, double time)
         speed = kind == KIND_SPEED_1 ? SPEED_1
             : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
     }
+}
+
+// inverse de x_at_time, par dichotomie (x augmente toujours avec le temps)
+double time_at_x(const t_lvl *lvl, double size, double x)
+{
+    double low = 0;
+    double high = (x - PLAYER_SCREEN_X) / screen_pos_x(SPEED_1);
+
+    if (high <= 0)
+        return (0);
+    for (int i = 0; i < 40; i++)
+    {
+        double mid = (low + high) / 2;
+
+        if (x_at_time(lvl, size, mid) < x)
+            low = mid;
+        else
+            high = mid;
+    }
+    return (low);
 }

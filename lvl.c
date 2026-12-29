@@ -34,6 +34,9 @@ t_lvl *create_lvl(char *name)
     lvl->name = name;
     lvl->bg = BG_DEFAULT;
     lvl->music[0] = '\0';
+    lvl->music_offset = 0;
+    lvl->start_speed = 0;
+    lvl->start_mode = 0;
     return lvl;
 }
 
@@ -67,6 +70,16 @@ unsigned long long lvl_hash(const t_lvl *lvl)
         hash = (hash ^ bg[k]) * 1099511628211ULL;
     for (const char *c = lvl->music; *c; c++)
         hash = (hash ^ (unsigned char)*c) * 1099511628211ULL;
+    // seulement si modifies : les anciens records restent valables
+    if (lvl->music_offset > 0 || lvl->start_speed || lvl->start_mode)
+    {
+        const unsigned long long start[3] = {
+            (unsigned long long)(lvl->music_offset * 1000 + 0.5f),
+            lvl->start_speed, lvl->start_mode};
+
+        for (int k = 0; k < 3; k++)
+            hash = (hash ^ start[k]) * 1099511628211ULL;
+    }
     return (hash);
 }
 

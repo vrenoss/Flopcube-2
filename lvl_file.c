@@ -1,5 +1,6 @@
 #include "lvl.h"
 #include "screen.h"
+#include "player.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -13,10 +14,12 @@
 **     x u32 | hauteur u16 (en dixiemes de case, 0 = sol) | type u8
 **   en version 3, puis : fond r g b | longueur u8 | nom de la musique
 **   (le CRC32 couvre alors aussi cette fin)
+**   en version 4, puis : debut de la musique (ms) u32 | vitesse u8 | mode u8
 **   version 1 (encore lue) : colonne u16 | ligne u8 | type u8
 **   octet type : 6 bits de type, puis 2 bits de rotation (poids forts)
 */
-#define VERSION 3
+#define VERSION 4
+#define START 6     // v4 : debut musique en ms u32, vitesse u8, mode u8
 #define META 4      // r, g, b, longueur du nom
 #define OBJ_SIZE 7
 #define HEADER 14
@@ -69,16 +72,20 @@ t_lvl *load_lvl(const char *path)
         goto end;
     size = version == 1 ? 4 : OBJ_SIZE;
     len = (size_t)count * size;
-    data = malloc(len + META + MUSIC_NAME);
+    data = malloc(len + META + MUSIC_NAME + START);
     if (!data)
         goto end;
-    got = fread(data, 1, len + META + MUSIC_NAME, file);
+    got = fread(data, 1, len + META + MUSIC_NAME + START, file);
     if (version >= 3)
     {
         if (got < len + META || data[len + 3] >= MUSIC_NAME
             || got < len + META + data[len + 3])
             goto end;
         extra = META + data[len + 3];
+        if (version >= 4)
+            extra += START;
+        if (got < len + extra)
+            goto end;
     }
     if (got < len || crc32(data, len + extra) != get(head + 10, 4))
         goto end;
@@ -88,6 +95,14 @@ t_lvl *load_lvl(const char *path)
         lvl->bg = (Color){data[len], data[len + 1], data[len + 2], 255};
         memcpy(lvl->music, data + len + META, data[len + 3]);
         lvl->music[data[len + 3]] = '\0';
+    }
+    if (lvl && version >= 4)
+    {
+        const uint8_t *in = data + len + extra - START;
+
+        lvl->music_offset = get(in, 4) / 1000.0f;
+        lvl->start_speed = in[4] < 3 ? in[4] : 0;
+        lvl->start_mode = in[5] <= MODE_UFO ? in[5] : 0;
     }
     for (uint32_t i = 0; lvl && i < count; i++)
     {
@@ -111,7 +126,7 @@ int save_lvl(const t_lvl *lvl, const char *path)
 {
     size_t len = lvl->nb_obj * OBJ_SIZE;
     size_t name = strlen(lvl->music);
-    size_t total = len + META + name;
+    size_t total = len + META + name + START;
     uint8_t *data = malloc(total);
     uint8_t head[HEADER] = "FCLV";
     double b = screen_pos_x(100);
@@ -136,6 +151,9 @@ int save_lvl(const t_lvl *lvl, const char *path)
     data[len + 2] = lvl->bg.b;
     data[len + 3] = name;
     memcpy(data + len + META, lvl->music, name);
+    put(data + total - START, (uint32_t)lround(lvl->music_offset * 1000.0), 4);
+    data[total - 2] = lvl->start_speed;
+    data[total - 1] = lvl->start_mode;
     put(head + 4, VERSION, 2);
     put(head + 6, lvl->nb_obj, 4);
     put(head + 10, crc32(data, total), 4);

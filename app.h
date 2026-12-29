@@ -73,6 +73,7 @@ typedef struct s_app
     t_checkpoint cps[MAX_CHECKPOINTS];
     int         nb_cps;
     int         preview;        // musique ecoutee dans l'editeur
+    int         level_menu;     // reglages du niveau ouverts
 } t_app;
 
 int     button(t_app *app, t_btn id, Rectangle r, const char *label);

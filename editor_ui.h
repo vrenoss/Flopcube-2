@@ -11,5 +11,6 @@ void    clip_copy(t_lvl *lvl);
 void    clip_paste(t_app *app, Vector2 at);
 void    select_all(t_lvl *lvl);
 void    draw_help(void);
+void    level_menu(t_app *app);
 
 #endif

@@ -14,21 +14,21 @@ typedef struct s_bind
 } t_bind;
 
 static const t_bind g_binds[ACT_COUNT] = {
-    [ACT_UP] = {"Deplacer en haut", EDIT, {KEY_W}},
-    [ACT_DOWN] = {"Deplacer en bas", EDIT, {KEY_S}},
-    [ACT_LEFT] = {"Deplacer a gauche", EDIT, {KEY_A}},
-    [ACT_RIGHT] = {"Deplacer a droite", EDIT, {KEY_D}},
-    [ACT_SCROLL_LEFT] = {"Defiler a gauche", EDIT, {KEY_LEFT}},
-    [ACT_SCROLL_RIGHT] = {"Defiler a droite", EDIT, {KEY_RIGHT}},
-    [ACT_ROTATE] = {"Tourner", EDIT, {KEY_R}},
-    [ACT_DELETE] = {"Effacer", EDIT, {KEY_DELETE, KEY_BACKSPACE}},
-    [ACT_SAVE] = {"Sauvegarder", EDIT, {KEY_F5}},
+    [ACT_UP] = {"Move up", EDIT, {KEY_W}},
+    [ACT_DOWN] = {"Move down", EDIT, {KEY_S}},
+    [ACT_LEFT] = {"Move left", EDIT, {KEY_A}},
+    [ACT_RIGHT] = {"Move right", EDIT, {KEY_D}},
+    [ACT_SCROLL_LEFT] = {"Scroll left", EDIT, {KEY_LEFT}},
+    [ACT_SCROLL_RIGHT] = {"Scroll right", EDIT, {KEY_RIGHT}},
+    [ACT_ROTATE] = {"Rotate", EDIT, {KEY_R}},
+    [ACT_DELETE] = {"Delete", EDIT, {KEY_DELETE, KEY_BACKSPACE}},
+    [ACT_SAVE] = {"Save", EDIT, {KEY_F5}},
     [ACT_HITBOX] = {"Hitbox", ALL, {KEY_H}},
-    [ACT_TEST] = {"Tester le niveau", EDIT, {KEY_ENTER}},
-    [ACT_JUMP] = {"Sauter", GAME, {KEY_SPACE}},
-    [ACT_FULLSCREEN] = {"Plein ecran", ALL, {KEY_F11}},
-    [ACT_CHECKPOINT] = {"Poser un checkpoint", GAME, {KEY_C}},
-    [ACT_UNCHECKPOINT] = {"Retirer un checkpoint", GAME, {KEY_X}},
+    [ACT_TEST] = {"Test level", EDIT, {KEY_ENTER}},
+    [ACT_JUMP] = {"Jump", GAME, {KEY_SPACE}},
+    [ACT_FULLSCREEN] = {"Fullscreen", ALL, {KEY_F11}},
+    [ACT_CHECKPOINT] = {"Place checkpoint", GAME, {KEY_C}},
+    [ACT_UNCHECKPOINT] = {"Remove checkpoint", GAME, {KEY_X}},
 };
 
 static int g_keys[ACT_COUNT][SLOTS];
@@ -130,16 +130,16 @@ static const char *key_name(int key)
         return TextFormat("F%d", key - KEY_F1 + 1);
     switch (key)
     {
-        case KEY_SPACE: return "Espace";
-        case KEY_ENTER: return "Entree";
-        case KEY_DELETE: return "Suppr";
-        case KEY_BACKSPACE: return "Retour";
+        case KEY_SPACE: return "Space";
+        case KEY_ENTER: return "Enter";
+        case KEY_DELETE: return "Del";
+        case KEY_BACKSPACE: return "Backspace";
         case KEY_TAB: return "Tab";
-        case KEY_UP: return "Haut";
-        case KEY_DOWN: return "Bas";
-        case KEY_LEFT: return "Gauche";
-        case KEY_RIGHT: return "Droite";
-        default: return TextFormat("Touche %d", key);
+        case KEY_UP: return "Up";
+        case KEY_DOWN: return "Down";
+        case KEY_LEFT: return "Left";
+        case KEY_RIGHT: return "Right";
+        default: return TextFormat("Key %d", key);
     }
 }
 
@@ -148,8 +148,8 @@ void keys_screen(t_app *app)
     Vector2 mouse = GetMousePosition();
 
     text_draw("OPTIONS", 540, 20, 40, YELLOW_UI);
-    text_draw("clic : changer   clic droit : vider   "
-        "(clavier AZERTY : W = Z, A = Q)", 320, 68, 18, GRAY);
+    text_draw("click: change   right click: clear   "
+        "(AZERTY keyboard : W = Z, A = Q)", 320, 68, 18, GRAY);
     for (int a = 0; a < ACT_COUNT; a++)
     {
         int y = 100 + a * 35;
@@ -192,12 +192,12 @@ void keys_screen(t_app *app)
         return ;
     }
     resolution_button(app);
-    if (button(app, BTN_LEVEL, (Rectangle){920, 640, 300, 60}, "PAR DEFAUT"))
+    if (button(app, BTN_LEVEL, (Rectangle){920, 640, 300, 60}, "DEFAULTS"))
     {
         default_keys();
         save_keys();
     }
-    if (button(app, BTN_BACK, (Rectangle){40, 640, 200, 60}, "RETOUR")
+    if (button(app, BTN_BACK, (Rectangle){40, 640, 200, 60}, "BACK")
         || IsKeyPressed(KEY_ESCAPE))
         app->screen = MENU;
 }

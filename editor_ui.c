@@ -30,16 +30,16 @@ typedef struct s_cat
 } t_cat;
 
 static const t_cat g_cats[] = {
-    {"Blocs", 9, {OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
+    {"Blocks", 9, {OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
         OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_SLAB}},
-    {"Piques", 1, {OBJ_SPIKE}},
-    {"Orbes & pads", 4, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
+    {"Spikes", 1, {OBJ_SPIKE}},
+    {"Orbs & pads", 4, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
         OBJ_PAD_BLUE}},
-    {"Portails", 7, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
+    {"Portals", 7, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
         OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO, OBJ_PORTAL_INVERT,
         OBJ_PORTAL_NORMAL}},
-    {"Vitesse", 3, {OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3}},
-    {"Depart", 1, {OBJ_STARTPOS}},
+    {"Speed", 3, {OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3}},
+    {"Start", 1, {OBJ_STARTPOS}},
 };
 # define CATS (int)(sizeof g_cats / sizeof g_cats[0])
 
@@ -92,7 +92,7 @@ void palette(t_app *app)
             text_draw(TextFormat("%d", k + 1), s.x + 8, s.y + 5, 14, RAYWHITE);
     }
     text_draw(name, 790, GROUND_Y + 62, 28, BLACK);
-    text_draw(TextFormat("%d objets    F1 : raccourcis",
+    text_draw(TextFormat("%d objects    F1: shortcuts",
             (int)app->lvl->nb_obj), 790, GROUND_Y + 100, 20, BLACK);
 }
 
@@ -119,7 +119,7 @@ void draw_celebration(t_app *app)
     if (lvl->nb_obj > record)
     {
         if (lvl->nb_obj / 50 > record / 50)
-            celebrate(TextFormat("%d OBJETS !", (int)(lvl->nb_obj / 50 * 50)));
+            celebrate(TextFormat("%d OBJECTS!", (int)(lvl->nb_obj / 50 * 50)));
         record = lvl->nb_obj;
     }
     float age = GetTime() - g_party_time;
@@ -166,7 +166,7 @@ void clip_copy(t_lvl *lvl)
     free(g_clip);
     g_clip = clip;
     g_clip_count = n;
-    celebrate("COPIE !");
+    celebrate("COPIED!");
 }
 
 // colle avec le coin bas gauche dans la case visee, et selectionne
@@ -203,17 +203,17 @@ void select_all(t_lvl *lvl)
 void draw_help(void)
 {
     static const char *lines[] = {
-        "Ctrl+C / X / V : copier, couper, coller",
-        "Ctrl+D : dupliquer      Ctrl+A : tout selectionner",
-        "Ctrl+Z / Y : annuler, refaire      Ctrl+S : sauver",
-        "Tab / Maj+Tab : changer de categorie      1 a 9 : objet",
-        "Origine : retour au debut      Ctrl+molette : zoom",
-        "Maj+glisser : selection      R : tourner",
-        "P : ecouter la musique      F1 ou Echap : fermer",
+        "Ctrl+C / X / V: copy, cut, paste",
+        "Ctrl+D: duplicate      Ctrl+A: select all",
+        "Ctrl+Z / Y: undo, redo      Ctrl+S: save",
+        "Tab / Shift+Tab: change category      1 to 9: object",
+        "Home: back to start      Ctrl+wheel: zoom",
+        "Shift+drag: select      R: rotate",
+        "P: listen from here      F1 or Esc: close",
     };
 
     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.8f));
-    text_draw("Raccourcis", 530, 90, 46, YELLOW_UI);
+    text_draw("Shortcuts", 530, 90, 46, YELLOW_UI);
     for (int i = 0; i < 7; i++)
         text_draw(lines[i], 320, 190 + i * 52, 28, RAYWHITE);
 }

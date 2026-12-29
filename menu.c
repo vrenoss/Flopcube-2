@@ -31,8 +31,8 @@ void resolution_button(t_app *app)
     };
     int count = sizeof sizes / sizeof sizes[0];
     int full = IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);
-    const char *label = full ? "Plein ecran"
-        : TextFormat("Ecran : %dx%d", GetScreenWidth(), GetScreenHeight());
+    const char *label = full ? "Fullscreen"
+        : TextFormat("Screen: %dx%d", GetScreenWidth(), GetScreenHeight());
 
     if (!gd_button((Rectangle){490, 640, 300, 60}, label, 28, 0))
         return ;
@@ -79,7 +79,7 @@ void menu_screen(t_app *app)
         app->screen = NAMING;
     }
     if (button(app, BTN_QUIT,
-        (Rectangle){490, 520, 300, 70}, "LEAVE"))
+        (Rectangle){490, 520, 300, 70}, "QUIT"))
         app->screen = QUIT;
     if (gd_button((Rectangle){490, 420, 300, 70}, "options", 44, 0))
         app->screen = KEYS_MENU;
@@ -111,13 +111,13 @@ static int level_list(t_app *app, const char *dir, int top, int rows,
         }
         t_stats s = stats_read(file);
 
-        text_draw(TextFormat("%d essais", s.attempts), 908, top + i * 72 + 6,
+        text_draw(TextFormat("%d attempts", s.attempts), 908, top + i * 72 + 6,
             20, RAYWHITE);
-        text_draw(TextFormat("record %d%%", s.best), 908, top + i * 72 + 32,
+        text_draw(TextFormat("best %d%%", s.best), 908, top + i * 72 + 32,
             20, YELLOW_UI);
     }
     if (files.count == 0)
-        text_draw("Aucun niveau", 550, top + 20, 30, GRAY);
+        text_draw("No levels", 550, top + 20, 30, GRAY);
     UnloadDirectoryFiles(files);
     return (clicked);
 }
@@ -126,7 +126,7 @@ void select_screen(t_app *app)
 {
     char path[512];
 
-    title("NIVEAUX");
+    title("LEVELS");
     if (button(app, BTN_OFFICIAL, (Rectangle){320, 150, 300, 60}, "Main Levels"))
     {
         app->custom = 0;
@@ -148,7 +148,7 @@ void select_screen(t_app *app)
         if (app->lvl)
             start_play(app, SELECT);
         else
-            app->message = "Fichier de niveau invalide";
+            app->message = "Invalid level file";
     }
     text_draw(app->message, 390, 605, 25, RED);
     if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "BACK")
@@ -165,7 +165,7 @@ static void open_editor(t_app *app)
     app->lvl = FileExists(path) ? load_lvl(path) : create_lvl("lvl");
     if (!app->lvl)
     {
-        app->message = "Fichier de niveau invalide";
+        app->message = "Invalid level file";
         return ;
     }
     app->scroll = 0;
@@ -179,6 +179,7 @@ static void open_editor(t_app *app)
     app->scroll_y = 0;
     app->saved_hash = lvl_hash(app->lvl);
     app->confirm = 0;
+    app->level_menu = 0;
     history_reset(app);
 }
 
@@ -200,7 +201,7 @@ void naming_screen(t_app *app)
     }
     if (IsKeyPressed(KEY_BACKSPACE) && len > 0)
         app->name[--len] = '\0';
-    title("Tes niveaux");
+    title("Your levels");
     DrawRectangleRounded((Rectangle){260, 150, 760, 480}, 0.04f, 8,
         Fade(BLACK, 0.35f));
     Rectangle box = {390, 170, 500, 60};
@@ -209,18 +210,18 @@ void naming_screen(t_app *app)
 
     DrawRectangleRec(box, RAYWHITE);
     DrawRectangleLinesEx(box, 4, YELLOW_UI);
-    text_draw(len ? app->name : "Nom du niveau...", 410, 184, 30,
+    text_draw(len ? app->name : "Level name...", 410, 184, 30,
         len ? BLACK : GRAY);
     if ((int)(GetTime() * 2) % 2)    // curseur clignotant
         DrawRectangle(len ? 412 + text_width(app->name, 30) : 406, 182,
             3, 36, BLACK);
     if ((button(app, BTN_LEVEL, (Rectangle){490, 245, 300, 60},
-                exists ? "Ouvrir" : "Cr\u00e9er")
+                exists ? "Open" : "Create")
             || IsKeyPressed(KEY_ENTER)) && len > 0)
         open_editor(app);
     char path[512];
 
-    text_draw("Ou reprends un niveau :", 390, 312, 22, RAYWHITE);
+    text_draw("Or continue a level:", 390, 312, 22, RAYWHITE);
     if (app->screen == NAMING
         && level_list(app, CUSTOM_DIR, 345, 4, path, sizeof path))
     {

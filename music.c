@@ -96,6 +96,11 @@ void music_once(void)
     g_music.looping = false;
 }
 
+double music_length(void)
+{
+    return (g_playing ? GetMusicTimeLength(g_music) : 0);
+}
+
 double music_time(void)
 {
     if (!g_playing || !IsMusicStreamPlaying(g_music))
