@@ -28,6 +28,7 @@ typedef struct s_obj
     double h;
     t_type type;
     int rot;
+    int selected;
 } t_obj;
 
 typedef struct s_def

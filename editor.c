@@ -1,18 +1,120 @@
 #include "app.h"
 #include <math.h>
 
+// convertit la position de la souris en coordonnees du niveau
+static Vector2 mouse_world(t_app *app)
+{
+    Vector2 m = GetMousePosition();
+
+    return (Vector2){app->scroll + m.x / app->edit_zoom,
+        GROUND_Y + (m.y - GROUND_Y) / app->edit_zoom};
+}
+
+// vrai si la souris est sur la grille, pas sur les boutons ni la barre
+static int mouse_on_grid(void)
+{
+    float y = GetMousePosition().y;
+
+    return (y >= 70 && y < GROUND_Y);
+}
+
+static int count_selected(t_lvl *lvl)
+{
+    int n = 0;
+
+    for (size_t i = 0; i < lvl->nb_obj; i++)
+        n += lvl->objs[i]->selected;
+    return n;
+}
+
+static void clear_selection(t_lvl *lvl)
+{
+    for (size_t i = 0; i < lvl->nb_obj; i++)
+        lvl->objs[i]->selected = 0;
+}
+
+static void delete_selection(t_lvl *lvl)
+{
+    size_t kept = 0;
+
+    for (size_t i = 0; i < lvl->nb_obj; i++)
+    {
+        if (lvl->objs[i]->selected)
+            free(lvl->objs[i]);
+        else
+            lvl->objs[kept++] = lvl->objs[i];
+    }
+    lvl->nb_obj = kept;
+}
+
+static Rectangle zone(Vector2 a, Vector2 b)
+{
+    return (Rectangle){fminf(a.x, b.x), fminf(a.y, b.y),
+        fabsf(a.x - b.x), fabsf(a.y - b.y)};
+}
+
+// Maj + clic : ajoute ou retire un objet. Maj + glisser : zone
+static void select_objs(t_app *app)
+{
+    Vector2 end = mouse_world(app);
+    Rectangle r = zone(app->select_start, end);
+    // en dessous de 8 pixels a l'ecran, c'est un simple clic
+    int click = r.width * app->edit_zoom < 8 && r.height * app->edit_zoom < 8;
+
+    if (!IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
+        return ;
+    if (!click)
+        clear_selection(app->lvl);
+    for (size_t i = 0; i < app->lvl->nb_obj; i++)
+    {
+        t_obj *o = app->lvl->objs[i];
+        Rectangle box = {o->x, o->y, o->w, o->h};
+
+        if (click && CheckCollisionPointRec(end, box))
+            o->selected = !o->selected;
+        else if (!click && CheckCollisionRecs(r, box))
+            o->selected = 1;
+    }
+    app->selecting = 0;
+}
+
+// Ctrl + molette : zoom. Molette seule : defilement
+static void move_view(t_app *app)
+{
+    float wheel = GetMouseWheelMove();
+
+    if (IsKeyDown(KEY_RIGHT))
+        app->scroll += 800 * GetFrameTime() / app->edit_zoom;
+    if (IsKeyDown(KEY_LEFT))
+        app->scroll -= 800 * GetFrameTime() / app->edit_zoom;
+    if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL))
+    {
+        double under = mouse_world(app).x;
+
+        app->edit_zoom += wheel * 0.1f;
+        app->edit_zoom = app->edit_zoom < 0.4f ? 0.4f
+            : app->edit_zoom > 2.0f ? 2.0f : app->edit_zoom;
+        // le point sous la souris reste en place
+        app->scroll = under - GetMousePosition().x / app->edit_zoom;
+    }
+    else
+        app->scroll -= wheel * screen_pos_x(100);
+    if (app->scroll < 0)
+        app->scroll = 0;
+}
+
 // pose ou efface un objet dans la case sous la souris
 static void paint(t_app *app, int erase)
 {
-    Vector2 mouse = GetMousePosition();
+    Vector2 mouse = mouse_world(app);
     double b = screen_pos_x(100);
-    int col = floor((mouse.x + app->scroll) / b);
+    int col = floor(mouse.x / b);
     int row = floor((GROUND_Y - mouse.y) / b);
     double x = col * b;
     double y = GROUND_Y - (row + 1) * b;
     t_lvl *lvl = app->lvl;
 
-    if (col < 0 || col > 65535 || row < 0 || mouse.y < 70)
+    if (col < 0 || col > 65535 || row < 0 || row > 255 || !mouse_on_grid())
         return ;
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
@@ -32,17 +134,48 @@ static void paint(t_app *app, int erase)
     add_obj(create_obj(x, y, b, app->tool, app->rot), lvl);
 }
 
+// dessine en coordonnees du niveau (a l'interieur de BeginMode2D)
 static void draw_grid(t_app *app)
 {
     double b = screen_pos_x(100);
+    double right = app->scroll + SCREEN_X / app->edit_zoom;
+    double top = GROUND_Y - GROUND_Y / app->edit_zoom;
 
-    for (double x = -fmod(app->scroll, b); x < SCREEN_X; x += b)
-        DrawLine(x, 0, x, GROUND_Y, LIGHTGRAY);
-    for (double y = GROUND_Y; y > 0; y -= b)
-        DrawLine(0, y, SCREEN_X, y, LIGHTGRAY);
-    DrawRectangle(0, GROUND_Y, SCREEN_X, SCREEN_Y - GROUND_Y, DARKBLUE);
+    for (double x = floor(app->scroll / b) * b; x < right; x += b)
+        DrawLine(x, top, x, GROUND_Y, LIGHTGRAY);
+    for (double y = GROUND_Y; y > top; y -= b)
+        DrawLine(app->scroll, y, right, y, LIGHTGRAY);
     // depart du joueur
-    DrawRectangleLines(PLAYER_SCREEN_X - app->scroll, GROUND_Y - b, b, b, RED);
+    DrawRectangleLines(PLAYER_SCREEN_X, GROUND_Y - b, b, b, RED);
+}
+
+static void draw_level(t_app *app)
+{
+    Camera2D camera = {.offset = {0, GROUND_Y},
+        .target = {app->scroll, GROUND_Y}, .zoom = app->edit_zoom};
+
+    BeginMode2D(camera);
+    draw_grid(app);
+    draw_objs(app->lvl, &app->assets, 0);
+    if (app->hitboxes)
+        draw_obj_hitboxes(app->lvl, 0);
+    for (size_t i = 0; i < app->lvl->nb_obj; i++)
+    {
+        t_obj *o = app->lvl->objs[i];
+
+        if (o->selected)
+            DrawRectangleLinesEx((Rectangle){o->x, o->y, o->w, o->h}, 4, ORANGE);
+    }
+    if (app->selecting)
+    {
+        Rectangle r = zone(app->select_start, mouse_world(app));
+
+        DrawRectangleRec(r, Fade(SKYBLUE, 0.3f));
+        DrawRectangleLinesEx(r, 2 / app->edit_zoom, BLUE);
+    }
+    EndMode2D();
+    // le sol, par-dessus la grille
+    DrawRectangle(0, GROUND_Y, SCREEN_X, SCREEN_Y - GROUND_Y, DARKBLUE);
 }
 
 // barre du bas : un bouton par objet, avec sa texture et la rotation choisie
@@ -65,23 +198,27 @@ static void palette(t_app *app)
 
 void editor_screen(t_app *app)
 {
-    if (IsKeyDown(KEY_RIGHT))
-        app->scroll += 800 * GetFrameTime();
-    if (IsKeyDown(KEY_LEFT))
-        app->scroll -= 800 * GetFrameTime();
-    app->scroll -= GetMouseWheelMove() * screen_pos_x(100);
-    if (app->scroll < 0)
-        app->scroll = 0;
-    draw_grid(app);
-    draw_objs(app->lvl, &app->assets, app->scroll);
+    int shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+    int selected = count_selected(app->lvl);
+
+    move_view(app);
     if (IsKeyPressed(KEY_H))
         app->hitboxes = !app->hitboxes;
-    if (app->hitboxes)
-        draw_obj_hitboxes(app->lvl, app->scroll);
+    draw_level(app);
     palette(app);
-    // R : tourne d'un quart de tour (Maj + R : dans l'autre sens)
+    // R : tourne la selection, ou a defaut l'objet a poser
     if (IsKeyPressed(KEY_R))
-        app->rot = (app->rot + (IsKeyDown(KEY_LEFT_SHIFT) ? 3 : 1)) % 4;
+    {
+        int turn = shift ? 3 : 1;
+
+        for (size_t i = 0; i < app->lvl->nb_obj; i++)
+            if (app->lvl->objs[i]->selected)
+                app->lvl->objs[i]->rot = (app->lvl->objs[i]->rot + turn) % 4;
+        if (!selected)
+            app->rot = (app->rot + turn) % 4;
+    }
+    if (IsKeyPressed(KEY_DELETE) || IsKeyPressed(KEY_BACKSPACE))
+        delete_selection(app->lvl);
     if (button(app, BTN_SAVE,
             (Rectangle){330, 10, 180, 50}, "SAUVER") || IsKeyPressed(KEY_S))
     {
@@ -90,19 +227,46 @@ void editor_screen(t_app *app)
             ? "Sauvegarde OK" : "Echec de la sauvegarde";
     }
     DrawText(TextFormat("%s  %s", app->name, app->message),
-        530, 15, 20, BLACK);
-    DrawText("clic G/D : poser/effacer  R : tourner  fleches : defiler  "
-        "ENTREE : tester  ECHAP : menu", 530, 42, 16, GRAY);
-    // on ne peint qu'apres un nouveau clic fait dans l'editeur
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)
-        || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+        530, 10, 20, BLACK);
+    DrawText("clic G/D : poser/effacer  Maj : selectionner  "
+        "Suppr : effacer la selection", 530, 34, 16, GRAY);
+    DrawText("R : tourner  Ctrl+molette : zoom  H : hitbox  "
+        "ENTREE : tester  ECHAP : menu", 530, 52, 16, GRAY);
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse_on_grid())
+    {
+        if (shift)
+        {
+            app->selecting = 1;
+            app->select_start = mouse_world(app);
+            app->painting = 0;
+        }
+        else if (selected)
+        {
+            // le premier clic sans Maj ne fait que deselectionner
+            clear_selection(app->lvl);
+            app->painting = 0;
+        }
+        else
+            app->painting = 1;
+    }
+    if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
         app->painting = 1;
-    if (app->painting && IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+    if (app->selecting)
+        select_objs(app);
+    else if (app->painting && IsMouseButtonDown(MOUSE_BUTTON_LEFT))
         paint(app, 0);
     else if (app->painting && IsMouseButtonDown(MOUSE_BUTTON_RIGHT))
         paint(app, 1);
     if (IsKeyPressed(KEY_ENTER))
+    {
+        app->selecting = 0;
         start_play(app, EDITOR);
+    }
     else if (IsKeyPressed(KEY_ESCAPE))
-        app->screen = MENU;
+    {
+        if (selected)
+            clear_selection(app->lvl);
+        else
+            app->screen = MENU;
+    }
 }

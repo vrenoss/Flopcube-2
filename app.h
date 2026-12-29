@@ -27,8 +27,12 @@ typedef struct s_app
     t_type      tool;
     int         rot;            // rotation de l'objet a poser
     int         painting;
+    float       edit_zoom;      // zoom de l'editeur
+    int         selecting;      // Maj + glisser en cours
+    Vector2     select_start;   // coin de la zone
     int         custom;         // onglet affiche dans PLAY
     int         hitboxes;
+    int         res;            // resolution choisie (0 = 1280x720)
     float       zoom;
 } t_app;
 

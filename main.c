@@ -1,5 +1,19 @@
 #include "app.h"
 
+static void draw_screen(t_app *app)
+{
+    if (app->screen == MENU)
+        menu_screen(app);
+    else if (app->screen == SELECT)
+        select_screen(app);
+    else if (app->screen == NAMING)
+        naming_screen(app);
+    else if (app->screen == EDITOR)
+        editor_screen(app);
+    else
+        play_screen(app);
+}
+
 int main(void)
 {
     InitWindow(SCREEN_X, SCREEN_Y, "Flopcube");
@@ -7,29 +21,45 @@ int main(void)
     SetTargetFPS(720);
 
     t_app app = {.screen = MENU, .message = "", .zoom = 1.0f};
+    // le jeu est dessine en 1280x720, puis agrandi a la taille de la fenetre
+    RenderTexture2D canvas = LoadRenderTexture(SCREEN_X, SCREEN_Y);
 
+    SetTextureFilter(canvas.texture, TEXTURE_FILTER_BILINEAR);
     load_assets(&app.assets);
     app.player = create_player(PLAYER_SCREEN_X,
         GROUND_Y - screen_pos_y(100), screen_pos_y(100));
     while (!WindowShouldClose() && app.screen != QUIT)
     {
-        BeginDrawing();
+        if (IsKeyPressed(KEY_F11))
+            ToggleBorderlessWindowed();
+
+        // meme echelle en x et en y pour ne pas deformer l'image
+        float sx = (float)GetScreenWidth() / SCREEN_X;
+        float sy = (float)GetScreenHeight() / SCREEN_Y;
+        float scale = sx < sy ? sx : sy;
+        Rectangle dst = {(GetScreenWidth() - SCREEN_X * scale) / 2,
+            (GetScreenHeight() - SCREEN_Y * scale) / 2,
+            SCREEN_X * scale, SCREEN_Y * scale};
+
+        // la souris reste en coordonnees 1280x720
+        SetMouseOffset(-dst.x, -dst.y);
+        SetMouseScale(1 / scale, 1 / scale);
+        BeginTextureMode(canvas);
         ClearBackground(RAYWHITE);
-        if (app.screen == MENU)
-            menu_screen(&app);
-        else if (app.screen == SELECT)
-            select_screen(&app);
-        else if (app.screen == NAMING)
-            naming_screen(&app);
-        else if (app.screen == EDITOR)
-            editor_screen(&app);
-        else
-            play_screen(&app);
+        draw_screen(&app);
+        EndTextureMode();
+        BeginDrawing();
+        ClearBackground(BLACK);
+        // hauteur negative : une RenderTexture est stockee a l'envers
+        DrawTexturePro(canvas.texture,
+            (Rectangle){0, 0, SCREEN_X, -SCREEN_Y}, dst,
+            (Vector2){0, 0}, 0.0f, WHITE);
         EndDrawing();
     }
     free_lvl(app.lvl);
     free(app.player);
     unload_assets(&app.assets);
+    UnloadRenderTexture(canvas);
     CloseWindow();
     return 0;
 }

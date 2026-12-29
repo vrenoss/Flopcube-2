@@ -70,7 +70,7 @@ t_lvl *load_lvl(const char *path)
         double y = GROUND_Y - (data[i * 4 + 2] + 1) * b;
 
         int code = data[i * 4 + 3] & 0x3F;
-        t_type type = code < OBJ_COUNT ? code : OBJ_BLOCK;
+        t_type type = code < OBJ_COUNT ? code : OBJ_BLOCK1;
 
         add_obj(create_obj(x, y, b, type, data[i * 4 + 3] >> 6), lvl);
     }

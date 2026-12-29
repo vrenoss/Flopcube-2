@@ -24,6 +24,39 @@ static void title(const char *text)
     DrawText(text, (SCREEN_X - MeasureText(text, 60)) / 2, 70, 60, DARKBLUE);
 }
 
+static void resolution_button(t_app *app)
+{
+    static const int sizes[][2] = {
+        {960, 540}, {1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440}
+    };
+    int count = sizeof sizes / sizeof sizes[0];
+    int full = IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);
+    const char *label = full ? "Plein ecran"
+        : TextFormat("%dx%d", GetScreenWidth(), GetScreenHeight());
+
+    if (!button(app, BTN_LEVEL, (Rectangle){490, 520, 300, 70}, label))
+        return ;
+    if (full)
+    {
+        // apres le plein ecran, on repart de la plus petite taille
+        ToggleBorderlessWindowed();
+        app->res = 0;
+    }
+    else if (++app->res >= count)
+    {
+        ToggleBorderlessWindowed();
+        return ;
+    }
+    SetWindowSize(sizes[app->res][0], sizes[app->res][1]);
+
+    int m = GetCurrentMonitor();
+    Vector2 pos = GetMonitorPosition(m);
+
+    SetWindowPosition(
+        pos.x + (GetMonitorWidth(m) - sizes[app->res][0]) / 2,
+        pos.y + (GetMonitorHeight(m) - sizes[app->res][1]) / 2);
+}
+
 void menu_screen(t_app *app)
 {
     title("FLOPCUBE");
@@ -45,6 +78,7 @@ void menu_screen(t_app *app)
     if (button(app, BTN_QUIT,
             (Rectangle){490, 420, 300, 70}, "QUITTER"))
         app->screen = QUIT;
+    resolution_button(app);
 }
 
 // affiche les niveaux d'un dossier, renvoie 1 et remplit path si on clique
@@ -124,9 +158,11 @@ static void open_editor(t_app *app)
         return ;
     }
     app->scroll = 0;
-    app->tool = OBJ_BLOCK;
+    app->tool = OBJ_BLOCK1;
     app->rot = 0;
     app->painting = 0;
+    app->edit_zoom = 1.0f;
+    app->selecting = 0;
     app->message = "";
     app->screen = EDITOR;
 }
@@ -171,3 +207,4 @@ void naming_screen(t_app *app)
         || IsKeyPressed(KEY_ESCAPE))
         app->screen = MENU;
 }
+

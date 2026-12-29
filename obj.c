@@ -9,7 +9,7 @@ static const t_def g_defs[OBJ_COUNT] = {
     [OBJ_BLOCK4] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK4},
     [OBJ_BLOCK5] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK5},
     [OBJ_BLOCK6] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK6},
-    [OBJ_BLOCK7] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK7},
+    [OBJ_BLOCK7] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 0, 0}, TEX_BLOCK7},
     [OBJ_BLOCK8] = {"bloc", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK8},
     [OBJ_SPIKE] = {"pique", 1, {0, 0, 1, 1}, {0.4, 0.3, 0.2, 0.4}, TEX_SPIKE},
     [OBJ_SLAB] = {"demi-bloc", 0, {0, 0, 1, 1}, {0, 0.5, 1, 0.5}, TEX_SLAB},
@@ -56,5 +56,6 @@ t_obj *create_obj(double x, double y, double size, t_type type, int rot)
     obj->h = size;
     obj->type = type;
     obj->rot = rot;
+    obj->selected = 0;
     return obj;
 }
