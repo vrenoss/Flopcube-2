@@ -23,6 +23,7 @@ int main(void)
     //add_obj(create_obj(screen_pos_x(150), screen_pos_y(700), screen_pos_x(100), screen_pos_y(100)), lvl);
     //add_obj(create_obj(screen_pos_x(350), screen_pos_y(800), screen_pos_x(100), screen_pos_y(100)), lvl);
     //add_obj(create_obj(screen_pos_x(450), screen_pos_y(900), screen_pos_x(100), screen_pos_y(100)), lvl);
+    float size = 1.0f;
     double accumulator = 0.0;
     while (!WindowShouldClose())
     {
@@ -39,13 +40,26 @@ int main(void)
             accumulator -= PHYSICS_DT;
         }
         double alpha = accumulator / PHYSICS_DT;
-        double camera = player->prev_x + (player->x - player->prev_x) * alpha
-            - PLAYER_SCREEN_X;
+        double player_x = player->prev_x + (player->x - player->prev_x) * alpha;
+
+        size += GetMouseWheelMove() * 0.1f; // molette pour tester
+        if (size < 0.5f)
+            size = 0.5f;
+        if (size > 2.0f)
+            size = 2.0f;
+
+        // le zoom est ancre au sol, a la position du joueur
+        Camera2D camera = {0};
+        camera.offset = (Vector2){PLAYER_SCREEN_X, SCREEN_Y};
+        camera.target = (Vector2){player_x, SCREEN_Y};
+        camera.zoom = size;
 
         BeginDrawing();
         ClearBackground(RAYWHITE);
-        draw_objs(lvl, &assets, camera);
+        BeginMode2D(camera);
+        draw_objs(lvl, &assets, 0); // la Camera2D gere le defilement
         draw_player(player, &assets, alpha);
+        EndMode2D();
         DrawFPS(10, 10);
         EndDrawing();
     }

@@ -4,9 +4,9 @@
 #include "assets.h"
 #include "screen.h"
 
-# define JUMP_FORCE -35
-# define GRAVITY 3
-# define PLAYER_SPEED 200
+# define PLAYER_SPEED 1039
+# define JUMP_FORCE -32
+# define GRAVITY 2.5
 # define PLAYER_SCREEN_X screen_pos_x(600)
 
 typedef struct s_player

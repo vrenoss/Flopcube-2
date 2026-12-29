@@ -22,8 +22,9 @@ t_player *create_player(double x, double y, double size)
 
 void    draw_player(t_player *player, t_assets *assets, double alpha)
 {
+    double x = player->prev_x + (player->x - player->prev_x) * alpha;
     double y = player->prev_y + (player->y - player->prev_y) * alpha;
-    Rectangle dst = {PLAYER_SCREEN_X, y, player->size, player->size};
+    Rectangle dst = {x, y, player->size, player->size};
 
     double angle = player->prev_angle
         + (player->angle - player->prev_angle) * alpha;
