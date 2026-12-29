@@ -11,6 +11,7 @@
 #include "lvl.h"
 #include "collision.h"
 #include "keys.h"
+#include "font.h"
 
 typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, QUIT } t_screen;
 

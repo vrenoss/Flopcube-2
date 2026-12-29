@@ -14,14 +14,14 @@ int button(t_app *app, t_btn id, Rectangle r, const char *label)
         DrawTexturePro(tex, (Rectangle){0, 0, tex.width, tex.height}, r,
             (Vector2){0, 0}, 0.0f, over ? LIGHTGRAY : WHITE);
     if (tex.id == 0 || id == BTN_LEVEL)
-        DrawText(label, r.x + (r.width - MeasureText(label, 30)) / 2,
+        text_draw(label, r.x + (r.width - text_width(label, 30)) / 2,
             r.y + (r.height - 30) / 2, 30, WHITE);
     return (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT));
 }
 
 static void title(const char *text)
 {
-    DrawText(text, (SCREEN_X - MeasureText(text, 60)) / 2, 70, 60, DARKBLUE);
+    text_draw(text, (SCREEN_X - text_width(text, 60)) / 2, 70, 60, DARKBLUE);
 }
 
 static void resolution_button(t_app *app)
@@ -59,7 +59,10 @@ static void resolution_button(t_app *app)
 
 void menu_screen(t_app *app)
 {
-    title("FLOPCUBE");
+    text_draw("FLOPCUBE", (SCREEN_X - text_width("FLOPCUBE", 60)) / 2,
+        70, 60, DARKBLUE);
+    draw_dancing_two((SCREEN_X + text_width("FLOPCUBE", 60)) / 2 + 30, 105);
+    draw_splash((SCREEN_X + text_width("FLOPCUBE", 60)) / 2 + 60, 175);
     if (button(app, BTN_PLAY,
             (Rectangle){490, 220, 300, 70}, "PLAY"))
     {
@@ -76,10 +79,10 @@ void menu_screen(t_app *app)
         app->screen = NAMING;
     }
     if (button(app, BTN_QUIT,
-            (Rectangle){490, 610, 300, 70}, "QUITTER"))
+        (Rectangle){490, 610, 300, 70}, "LEAVE"))
         app->screen = QUIT;
     resolution_button(app);
-    if (button(app, BTN_LEVEL, (Rectangle){490, 420, 300, 70}, "TOUCHES"))
+    if (button(app, BTN_LEVEL, (Rectangle){490, 420, 300, 70}, "KEYS"))
         app->screen = KEYS_MENU;
 }
 
@@ -109,7 +112,7 @@ static int level_list(t_app *app, const char *dir, int top, int rows,
         }
     }
     if (files.count == 0)
-        DrawText("Aucun niveau", 550, top + 20, 30, GRAY);
+        text_draw("Aucun niveau", 550, top + 20, 30, GRAY);
     UnloadDirectoryFiles(files);
     return (clicked);
 }
@@ -119,12 +122,12 @@ void select_screen(t_app *app)
     char path[512];
 
     title("NIVEAUX");
-    if (button(app, BTN_OFFICIAL, (Rectangle){320, 150, 300, 60}, "OFFICIELS"))
+    if (button(app, BTN_OFFICIAL, (Rectangle){320, 150, 300, 60}, "Main Levels"))
     {
         app->custom = 0;
         app->scroll = 0;
     }
-    if (button(app, BTN_CUSTOM, (Rectangle){660, 150, 300, 60}, "MES NIVEAUX"))
+    if (button(app, BTN_CUSTOM, (Rectangle){660, 150, 300, 60}, "Your Levels"))
     {
         app->custom = 1;
         app->scroll = 0;
@@ -141,8 +144,8 @@ void select_screen(t_app *app)
         else
             app->message = "Fichier de niveau invalide";
     }
-    DrawText(app->message, 390, 605, 25, RED);
-    if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "RETOUR")
+    text_draw(app->message, 390, 605, 25, RED);
+    if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "BACK")
         || IsKeyPressed(KEY_ESCAPE))
         app->screen = MENU;
 }
@@ -188,13 +191,13 @@ void naming_screen(t_app *app)
     }
     if (IsKeyPressed(KEY_BACKSPACE) && len > 0)
         app->name[--len] = '\0';
-    title("MES NIVEAUX");
+    title("YOUR LEVELS");
     DrawRectangleLines(390, 150, 500, 60, DARKBLUE);
-    DrawText(app->name, 410, 165, 30, BLACK);
+    text_draw(app->name, 410, 165, 30, BLACK);
     if (len == 0)
-        DrawText("Nom du niveau...", 410, 165, 30, GRAY);
-    DrawText(app->message, 390, 605, 25, RED);
-    if ((button(app, BTN_OPEN, (Rectangle){490, 225, 300, 70}, "OUVRIR")
+        text_draw("Level name...", 410, 165, 30, GRAY);
+    text_draw(app->message, 390, 605, 25, RED);
+    if ((button(app, BTN_OPEN, (Rectangle){490, 225, 300, 70}, "OPEN")
             || IsKeyPressed(KEY_ENTER)) && len > 0)
         open_editor(app);
     char path[512];
@@ -206,7 +209,7 @@ void naming_screen(t_app *app)
             GetFileNameWithoutExt(path));
         open_editor(app);
     }
-    if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "RETOUR")
+    if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "BACK")
         || IsKeyPressed(KEY_ESCAPE))
         app->screen = MENU;
 }

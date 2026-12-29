@@ -19,6 +19,7 @@ static void draw_screen(t_app *app)
 int main(void)
 {
     InitWindow(SCREEN_X, SCREEN_Y, "Flopcube");
+    load_font();
     SetExitKey(KEY_NULL); // ECHAP sert a revenir en arriere
     SetTargetFPS(720);
 
@@ -63,6 +64,7 @@ int main(void)
     free(app.player);
     unload_assets(&app.assets);
     UnloadRenderTexture(canvas);
+    unload_font();
     CloseWindow();
     return 0;
 }

@@ -1,7 +1,7 @@
 #include "assets.h"
 
 static const char *g_buttons[BTN_COUNT] = {
-    "play", "editor", "quit", "back", "open",
+    "play", "editor", "quit", "back", "open", "keys",
     "block", "spike", "save", "level",
     "official", "custom"
 };
