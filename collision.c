@@ -35,14 +35,14 @@ void check_collisions(t_player *p, t_lvl *lvl)
         {
             if (CheckCollisionRecs(player_red(p), box))
             {
-                reset_player(p);
+                kill_player(p);
                 return ;
             }
             continue ;
         }
         if (CheckCollisionRecs(player_blue(p), box))
         {
-            reset_player(p);
+            kill_player(p);
             return ;
         }
         double depth = p->y + p->size - o->y;
@@ -53,7 +53,6 @@ void check_collisions(t_player *p, t_lvl *lvl)
             p->y = o->y - p->size;
             p->vy = 0;
             p->on_ground = 1;
-            p->angle = p->target_angle;
         }
     }
 }

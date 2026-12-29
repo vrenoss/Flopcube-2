@@ -22,12 +22,14 @@ typedef struct s_player
     double size;
     double angle;
     double prev_angle;
-    double target_angle;
     double prev_x;
     int    on_ground;
+    int    dead;
+
 } t_player;
 
 t_player    *create_player(double x, double y, double size);
+void        kill_player(t_player *player);
 void        player_jump(t_player *player);
 void        draw_player(t_player *player, t_assets *assets, double alpha);
 void        check_player_input(t_player *player);

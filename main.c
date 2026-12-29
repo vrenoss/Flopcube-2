@@ -1,74 +1,35 @@
-#include "raylib.h"
-#include "player.h"
-#include "screen.h"
-#include "obj.h"
-#include "lvl.h"
-#include "collision.h"
-
-#define PHYSICS_DT (1.0 / 60.0)
+#include "app.h"
 
 int main(void)
 {
-    
-    InitWindow(SCREEN_X, SCREEN_Y, "Window");
+    InitWindow(SCREEN_X, SCREEN_Y, "Flopcube");
+    SetExitKey(KEY_NULL); // ECHAP sert a revenir en arriere
     SetTargetFPS(720);
 
-    t_assets assets;
-    load_assets(&assets);
-    t_player *player = create_player(PLAYER_SCREEN_X,
+    t_app app = {.screen = MENU, .message = "", .zoom = 1.0f};
+
+    load_assets(&app.assets);
+    app.player = create_player(PLAYER_SCREEN_X,
         GROUND_Y - screen_pos_y(100), screen_pos_y(100));
-    t_lvl *lvl = create_test_lvl();
-    int show_hitboxes = 1;
-    float size = 1.0f;
-    double accumulator = 0.0;
-    while (!WindowShouldClose())
+    while (!WindowShouldClose() && app.screen != QUIT)
     {
-        double frame_time = GetFrameTime();
-        if (frame_time > 0.25)
-            frame_time = 0.25;
-        accumulator += frame_time;
-
-        while (accumulator >= PHYSICS_DT)
-        {
-            move_forward(player, screen_pos_x(PLAYER_SPEED) * PHYSICS_DT);
-            update_physics(player);
-            check_collisions(player, lvl);
-            update_rotation(player);
-            check_player_input(player);
-            accumulator -= PHYSICS_DT;
-        }
-        double alpha = accumulator / PHYSICS_DT;
-        double player_x = player->prev_x + (player->x - player->prev_x) * alpha;
-
-        size += GetMouseWheelMove() * 0.1f;
-        if (size < 0.5f)
-            size = 0.5f;
-        if (size > 2.0f)
-            size = 2.0f;
-
-        Camera2D camera = {0};
-        camera.offset = (Vector2){PLAYER_SCREEN_X, GROUND_Y};
-        camera.target = (Vector2){player_x, GROUND_Y};
-        camera.zoom = size;
-
-        if (IsKeyPressed(KEY_H))
-            show_hitboxes = !show_hitboxes;
-
         BeginDrawing();
         ClearBackground(RAYWHITE);
-        BeginMode2D(camera);
-        DrawRectangle(player_x - 2 * SCREEN_X, GROUND_Y,
-            4 * SCREEN_X, SCREEN_Y, DARKBLUE);
-        draw_objs(lvl, &assets, 0);
-        draw_player(player, &assets, alpha);
-        if (show_hitboxes)
-            draw_hitboxes(player, lvl, alpha);
-        EndMode2D();
-        DrawFPS(10, 10);
+        if (app.screen == MENU)
+            menu_screen(&app);
+        else if (app.screen == SELECT)
+            select_screen(&app);
+        else if (app.screen == NAMING)
+            naming_screen(&app);
+        else if (app.screen == EDITOR)
+            editor_screen(&app);
+        else
+            play_screen(&app);
         EndDrawing();
     }
-
-    unload_assets(&assets);
+    free_lvl(app.lvl);
+    free(app.player);
+    unload_assets(&app.assets);
     CloseWindow();
     return 0;
 }

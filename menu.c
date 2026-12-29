@@ -1,0 +1,172 @@
+#include "app.h"
+#include <stdio.h>
+#include <string.h>
+
+// le texte n'est ecrit que sur BTN_LEVEL, ou si l'image manque
+int button(t_app *app, t_btn id, Rectangle r, const char *label)
+{
+    Texture2D tex = app->assets.buttons[id];
+    int over = CheckCollisionPointRec(GetMousePosition(), r);
+
+    if (tex.id == 0)
+        DrawRectangleRec(r, over ? SKYBLUE : DARKBLUE);
+    else
+        DrawTexturePro(tex, (Rectangle){0, 0, tex.width, tex.height}, r,
+            (Vector2){0, 0}, 0.0f, over ? LIGHTGRAY : WHITE);
+    if (tex.id == 0 || id == BTN_LEVEL)
+        DrawText(label, r.x + (r.width - MeasureText(label, 30)) / 2,
+            r.y + (r.height - 30) / 2, 30, WHITE);
+    return (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT));
+}
+
+static void title(const char *text)
+{
+    DrawText(text, (SCREEN_X - MeasureText(text, 60)) / 2, 70, 60, DARKBLUE);
+}
+
+void menu_screen(t_app *app)
+{
+    title("FLOPCUBE");
+    if (button(app, BTN_PLAY,
+            (Rectangle){490, 220, 300, 70}, "PLAY"))
+    {
+        app->scroll = 0;
+        app->message = "";
+        app->screen = SELECT;
+    }
+    if (button(app, BTN_EDITOR,
+            (Rectangle){490, 320, 300, 70}, "EDITOR"))
+    {
+        app->name[0] = '\0';
+        app->scroll = 0;
+        app->message = "";
+        app->screen = NAMING;
+    }
+    if (button(app, BTN_QUIT,
+            (Rectangle){490, 420, 300, 70}, "QUITTER"))
+        app->screen = QUIT;
+}
+
+// affiche les niveaux d'un dossier, renvoie 1 et remplit path si on clique
+static int level_list(t_app *app, const char *dir, int top, int rows,
+    char *path, size_t size)
+{
+    FilePathList files = {0};
+    int clicked = 0;
+
+    if (DirectoryExists(dir))
+        files = LoadDirectoryFilesEx(dir, ".lvl", false);
+    app->scroll -= GetMouseWheelMove();
+    if (app->scroll > (int)files.count - rows)
+        app->scroll = (int)files.count - rows;
+    if (app->scroll < 0)
+        app->scroll = 0;
+    for (int i = 0; i < rows && i + (int)app->scroll < (int)files.count; i++)
+    {
+        const char *file = files.paths[i + (int)app->scroll];
+
+        if (button(app, BTN_LEVEL, (Rectangle){390, top + i * 72, 500, 60},
+                GetFileNameWithoutExt(file)))
+        {
+            snprintf(path, size, "%s", file);
+            clicked = 1;
+        }
+    }
+    if (files.count == 0)
+        DrawText("Aucun niveau", 550, top + 20, 30, GRAY);
+    UnloadDirectoryFiles(files);
+    return (clicked);
+}
+
+void select_screen(t_app *app)
+{
+    char path[512];
+
+    title("NIVEAUX");
+    if (button(app, BTN_OFFICIAL, (Rectangle){320, 150, 300, 60}, "OFFICIELS"))
+    {
+        app->custom = 0;
+        app->scroll = 0;
+    }
+    if (button(app, BTN_CUSTOM, (Rectangle){660, 150, 300, 60}, "MES NIVEAUX"))
+    {
+        app->custom = 1;
+        app->scroll = 0;
+    }
+    // trait sous l'onglet actif
+    DrawRectangle(app->custom ? 660 : 320, 216, 300, 5, ORANGE);
+    if (level_list(app, app->custom ? CUSTOM_DIR : OFFICIAL_DIR, 240, 5,
+            path, sizeof path))
+    {
+        free_lvl(app->lvl);
+        app->lvl = load_lvl(path);
+        if (app->lvl)
+            start_play(app, SELECT);
+        else
+            app->message = "Fichier de niveau invalide";
+    }
+    DrawText(app->message, 390, 605, 25, RED);
+    if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "RETOUR")
+        || IsKeyPressed(KEY_ESCAPE))
+        app->screen = MENU;
+}
+
+// ouvre le niveau s'il existe, sinon en cree un vide
+static void open_editor(t_app *app)
+{
+    const char *path = TextFormat(CUSTOM_DIR "/%s.lvl", app->name);
+
+    free_lvl(app->lvl);
+    app->lvl = FileExists(path) ? load_lvl(path) : create_lvl("lvl");
+    if (!app->lvl)
+    {
+        app->message = "Fichier de niveau invalide";
+        return ;
+    }
+    app->scroll = 0;
+    app->tool = OBJ_BLOCK;
+    app->painting = 0;
+    app->message = "";
+    app->screen = EDITOR;
+}
+
+void naming_screen(t_app *app)
+{
+    size_t len = strlen(app->name);
+    int c;
+
+    while ((c = GetCharPressed()) > 0)
+    {
+        int valid = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+            || (c >= '0' && c <= '9') || c == '_' || c == '-';
+
+        if (valid && len < sizeof app->name - 1)
+        {
+            app->name[len++] = c;
+            app->name[len] = '\0';
+        }
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && len > 0)
+        app->name[--len] = '\0';
+    title("MES NIVEAUX");
+    DrawRectangleLines(390, 150, 500, 60, DARKBLUE);
+    DrawText(app->name, 410, 165, 30, BLACK);
+    if (len == 0)
+        DrawText("Nom du niveau...", 410, 165, 30, GRAY);
+    DrawText(app->message, 390, 605, 25, RED);
+    if ((button(app, BTN_OPEN, (Rectangle){490, 225, 300, 70}, "OUVRIR")
+            || IsKeyPressed(KEY_ENTER)) && len > 0)
+        open_editor(app);
+    char path[512];
+
+    if (app->screen == NAMING
+        && level_list(app, CUSTOM_DIR, 310, 4, path, sizeof path))
+    {
+        snprintf(app->name, sizeof app->name, "%s",
+            GetFileNameWithoutExt(path));
+        open_editor(app);
+    }
+    if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "RETOUR")
+        || IsKeyPressed(KEY_ESCAPE))
+        app->screen = MENU;
+}

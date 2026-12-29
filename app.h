@@ -1,0 +1,42 @@
+#ifndef APP_H
+#define APP_H
+
+// seuls les niveaux de CUSTOM_DIR sont modifiables
+# define OFFICIAL_DIR "lvl/official"
+# define CUSTOM_DIR "lvl/custom"
+
+#include <stdlib.h>
+#include "raylib.h"
+#include "player.h"
+#include "lvl.h"
+#include "collision.h"
+
+typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, QUIT } t_screen;
+
+typedef struct s_app
+{
+    t_screen    screen;
+    t_screen    back;           // ecran ou revenir apres une partie
+    t_assets    assets;
+    t_player    *player;
+    t_lvl       *lvl;
+    char        name[32];       // nom du niveau edite
+    const char  *message;
+    double      accumulator;
+    double      scroll;         // defilement de l'editeur et de la liste
+    t_type      tool;
+    int         painting;
+    int         custom;         // onglet affiche dans PLAY
+    int         hitboxes;
+    float       zoom;
+} t_app;
+
+int     button(t_app *app, t_btn id, Rectangle r, const char *label);
+void    menu_screen(t_app *app);
+void    select_screen(t_app *app);
+void    naming_screen(t_app *app);
+void    editor_screen(t_app *app);
+void    play_screen(t_app *app);
+void    start_play(t_app *app, t_screen back);
+
+#endif
