@@ -12,7 +12,7 @@ int button(t_app *app, t_btn id, Rectangle r, const char *label)
         DrawRectangleRec(r, over ? YELLOW_HOVER : YELLOW_UI);
     else
         DrawTexturePro(tex, (Rectangle){0, 0, tex.width, tex.height}, r,
-            (Vector2){0, 0}, 0.0f, over ? LIGHTGRAY : DARK_BG);
+            (Vector2){0, 0}, 0.0f, over ? LIGHTGRAY : WHITE);
     if (tex.id == 0 || id == BTN_LEVEL)
         text_draw(label, r.x + (r.width - text_width(label, 30)) / 2,
             r.y + (r.height - 30) / 2, 30, BLACK);

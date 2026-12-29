@@ -57,7 +57,7 @@ int main(void)
         // hauteur negative : une RenderTexture est stockee a l'envers
         DrawTexturePro(canvas.texture,
             (Rectangle){0, 0, SCREEN_X, -SCREEN_Y}, dst,
-            (Vector2){0, 0}, 0.0f, DARK_BG);
+            (Vector2){0, 0}, 0.0f, WHITE);
         EndDrawing();
     }
     free_lvl(app.lvl);

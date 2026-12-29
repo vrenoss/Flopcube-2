@@ -61,9 +61,6 @@ void play_screen(t_app *app)
     }
     double alpha = app->accumulator / PHYSICS_DT;
     double player_x = p->prev_x + (p->x - p->prev_x) * alpha;
-
-    app->zoom += GetMouseWheelMove() * 0.1f;
-    app->zoom = app->zoom < 0.5f ? 0.5f : app->zoom > 2.0f ? 2.0f : app->zoom;
     if (action_pressed(ACT_HITBOX))
         app->hitboxes = !app->hitboxes;
     double player_y = p->prev_y + (p->y - p->prev_y) * alpha;

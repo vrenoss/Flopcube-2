@@ -1,5 +1,4 @@
 #include "assets.h"
-#include "app.h"
 
 static const char *g_buttons[BTN_COUNT] = {
     "play", "editor", "quit", "back", "open", "keys",
@@ -45,5 +44,5 @@ void draw_texture_rect(Texture2D tex, Rectangle dst, float angle, Color fallback
     }
     Rectangle src = {0, 0, tex.width, tex.height};
 
-    DrawTexturePro(tex, src, dst, center, angle, DARK_BG);
+    DrawTexturePro(tex, src, dst, center, angle, WHITE);
 }
