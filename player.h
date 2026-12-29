@@ -4,7 +4,10 @@
 #include "assets.h"
 #include "screen.h"
 
-# define PLAYER_SPEED 1039
+// vitesses de GD : 10,386 / 12,914 / 15,6 cases par seconde (case = 100)
+# define SPEED_1 1038.6
+# define SPEED_2 1291.4
+# define SPEED_3 1560.0
 # define JUMP_FORCE -32
 # define GRAVITY 2.5
 # define PLAYER_SCREEN_X screen_pos_x(600)
@@ -52,6 +55,7 @@ typedef struct s_player
     int    grav;        // 1 : normale, -1 : inversee
     int    held;        // saut maintenu au pas precedent
     int    buffer;      // clic pas encore utilise
+    double speed;       // SPEED_1, SPEED_2 ou SPEED_3
     t_mode mode;
     double floor_y;     // limites du mode de jeu
     double ceil_y;

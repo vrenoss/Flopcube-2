@@ -116,7 +116,7 @@ void update_physics(t_player *p)
     {
         // 45 degres : aussi vite en hauteur qu'en avant, sans inertie
         double vy = (p->held ? -p->grav : p->grav)
-            * screen_pos_x(PLAYER_SPEED) / 60.0;
+            * screen_pos_x(p->speed) / 60.0;
 
         if (p->trail_len == 0 || vy != p->trail_vy)
             add_trail(p);
@@ -150,7 +150,7 @@ void update_physics(t_player *p)
 
 void update_rotation(t_player *p)
 {
-    double vx = screen_pos_x(PLAYER_SPEED) / 60.0;
+    double vx = screen_pos_x(p->speed) / 60.0;
 
     p->prev_angle = p->angle;
     if (p->mode == MODE_UFO)

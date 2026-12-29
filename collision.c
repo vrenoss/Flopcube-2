@@ -45,6 +45,8 @@ static void trigger(t_player *p, t_obj *o, Rectangle box)
     t_kind kind = obj_def(o->type)->kind;
     int orb = kind == KIND_ORB_YELLOW || kind == KIND_ORB_BLUE;
 
+    if (kind == KIND_STARTPOS)
+        return ;
     // chaque objet ne marche qu'une fois ; un orb demande un clic
     if (o->used || (orb && !p->buffer))
         return ;
@@ -55,7 +57,10 @@ static void trigger(t_player *p, t_obj *o, Rectangle box)
     o->used = 1;
     if (orb)
         p->buffer = 0;
-    if (kind >= KIND_PORTAL_CUBE)
+    if (kind >= KIND_SPEED_1)
+        p->speed = kind == KIND_SPEED_1 ? SPEED_1
+            : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
+    else if (kind >= KIND_PORTAL_CUBE)
         set_mode(p, MODE_CUBE + (kind - KIND_PORTAL_CUBE),
             box.y + box.height / 2);
     else if (kind == KIND_PORTAL_INVERT || kind == KIND_PORTAL_NORMAL)

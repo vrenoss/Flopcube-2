@@ -7,6 +7,8 @@
 void    music_start(const char *name);
 void    music_stop(void);
 void    music_update(void);
+void    music_pause(int paused);
+void    music_seek(double seconds);
 void    music_next(char *name, int step);
 
 #endif

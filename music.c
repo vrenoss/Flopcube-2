@@ -1,5 +1,6 @@
 #include "music.h"
 #include "raylib.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -67,4 +68,25 @@ void music_next(char *name, int step)
             current = i;
     snprintf(name, MUSIC_NAME, "%s", list[(current + step + count) % count]);
     UnloadDirectoryFiles(files);
+}
+
+void music_pause(int paused)
+{
+    if (!g_playing)
+        return ;
+    if (paused)
+        PauseMusicStream(g_music);
+    else
+        ResumeMusicStream(g_music);
+}
+
+// la musique boucle : au-dela de sa duree on revient au debut
+void music_seek(double seconds)
+{
+    if (!g_playing || seconds <= 0)
+        return ;
+    float length = GetMusicTimeLength(g_music);
+
+    SeekMusicStream(g_music, length > 0 ? fmod(seconds, length) : seconds);
+    UpdateMusicStream(g_music);
 }

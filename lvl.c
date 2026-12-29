@@ -42,7 +42,8 @@ void draw_objs(t_lvl *lvl, t_assets *assets, double camera)
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
         t_obj *o = lvl->objs[i];
-        draw_obj(o->type, o->rot, o->x - camera, o->y, o->w, assets);
+        if (o->type != OBJ_STARTPOS)    // visible seulement dans l'editeur
+            draw_obj(o->type, o->rot, o->x - camera, o->y, o->w, assets);
     }
 }
 

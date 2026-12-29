@@ -22,6 +22,7 @@ t_player *create_player(double x, double y, double size)
     player->grav = 1;
     player->held = 0;
     player->buffer = 0;
+    player->speed = SPEED_1;
     player->mode = MODE_CUBE;
     player->floor_y = GROUND_Y;
     player->ceil_y = -1e9;
@@ -204,6 +205,7 @@ void    reset_player(t_player *player)
     player->grav = 1;
     player->held = 0;
     player->buffer = 0;
+    player->speed = SPEED_1;
     player->mode = MODE_CUBE;
     player->floor_y = GROUND_Y;
     player->ceil_y = -1e9;

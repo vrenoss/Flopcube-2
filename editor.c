@@ -53,6 +53,11 @@ static Rectangle zone(Vector2 a, Vector2 b)
         fabsf(a.x - b.x), fabsf(a.y - b.y)};
 }
 
+static Rectangle object_bounds(t_obj *o)
+{
+    return obj_rect(o->x, o->y, o->w, obj_def(o->type)->img, o->rot);
+}
+
 // deplace la selection de (dx, dy) cases, sans sortir du niveau
 static void move_selection(t_lvl *lvl, double dx, double dy)
 {
@@ -93,7 +98,7 @@ static void select_objs(t_app *app)
     for (size_t i = 0; i < app->lvl->nb_obj; i++)
     {
         t_obj *o = app->lvl->objs[i];
-        Rectangle box = {o->x, o->y, o->w, o->h};
+        Rectangle box = object_bounds(o);
 
         if (click && CheckCollisionPointRec(end, box))
             o->selected = !o->selected;
@@ -227,7 +232,7 @@ static void draw_bands(t_app *app)
         double low;
         double high;
 
-        if (kind <= KIND_PORTAL_CUBE)
+        if (kind <= KIND_PORTAL_CUBE || kind > KIND_PORTAL_UFO)
             continue ;
         mode_band(MODE_CUBE + (kind - KIND_PORTAL_CUBE), o->y - b / 2, b,
             &low, &high);
@@ -251,6 +256,8 @@ static void draw_grid(t_app *app)
     DrawRectangleLines(PLAYER_SCREEN_X, GROUND_Y - b, b, b, RED);
 }
 
+static void ghost(t_app *app);
+
 static void draw_level(t_app *app)
 {
     Camera2D camera = {.offset = {0, GROUND_Y},
@@ -260,6 +267,13 @@ static void draw_level(t_app *app)
     draw_grid(app);
     draw_bands(app);
     draw_objs(app->lvl, &app->assets, 0);
+    for (size_t i = 0; i < app->lvl->nb_obj; i++)
+    {
+        t_obj *o = app->lvl->objs[i];
+
+        if (o->type == OBJ_STARTPOS)
+            draw_obj(o->type, 0, o->x, o->y, o->w, &app->assets);
+    }
     if (app->hitboxes)
         draw_obj_hitboxes(app->lvl, 0);
     for (size_t i = 0; i < app->lvl->nb_obj; i++)
@@ -267,8 +281,9 @@ static void draw_level(t_app *app)
         t_obj *o = app->lvl->objs[i];
 
         if (o->selected)
-            DrawRectangleLinesEx((Rectangle){o->x, o->y, o->w, o->h}, 4, ORANGE);
+            DrawRectangleLinesEx(object_bounds(o), 4, ORANGE);
     }
+    ghost(app);
     if (app->selecting)
     {
         Rectangle r = zone(app->select_start, mouse_world(app));
@@ -281,32 +296,76 @@ static void draw_level(t_app *app)
     DrawRectangle(0, GROUND_Y, SCREEN_X, SCREEN_Y - GROUND_Y, YELLOW_UI);
 }
 
+// OBJ_SPIKE_SMALL n'a pas de definition : on ne le propose pas
+static const t_type g_palette[] = {
+    OBJ_SPIKE, OBJ_SLAB, OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
+    OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_PAD_YELLOW,
+    OBJ_PAD_BLUE, OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PORTAL_INVERT,
+    OBJ_PORTAL_NORMAL, OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
+    OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO,
+    OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3, OBJ_STARTPOS
+};
+
 // barre du bas : un bouton par objet, avec sa texture et la rotation choisie
 static void palette(t_app *app)
 {
-    for (int i = 0; i < OBJ_COUNT; i++)
+    int count = sizeof g_palette / sizeof g_palette[0];
+    const char *name = obj_def(app->tool)->name;
+
+    for (int k = 0; k < count; k++)
     {
-        Rectangle slot = {12 + (i % 11) * 62,
-            GROUND_Y + 6 + (i / 11) * 62, 58, 58};
+        t_type i = g_palette[k];
+        Rectangle slot = {12 + (k % 13) * 52,
+            GROUND_Y + 6 + (k / 13) * 62, 50, 58};
         int over = CheckCollisionPointRec(GetMousePosition(), slot);
 
-        if ((i < 9 && IsKeyPressed(KEY_ONE + i))
+        if ((k < 9 && IsKeyPressed(KEY_ONE + k))
             || (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)))
             app->tool = i;
-        DrawRectangleRec(slot, over ? YELLOW_HOVER : DARK_BG);
+        if (over)
+            name = obj_def(i)->name;
+        DrawRectangleRec(slot, over ? GRAY : DARK_BG);
         // portail sans image : draw_obj sait le dessiner lui-meme
         if (obj_def(i)->img.height > 1
             && !app->assets.objs[obj_def(i)->tex].id)
-            draw_obj(i, 0, slot.x + 20, slot.y + 38, 18, &app->assets);
+            draw_obj(i, 0, slot.x + 16, slot.y + 38, 18, &app->assets);
         else if (obj_def(i)->img.height > 1)
             draw_texture_rect(app->assets.objs[obj_def(i)->tex],
-                (Rectangle){slot.x + 20, slot.y + 3, 18, 52},
+                (Rectangle){slot.x + 16, slot.y + 3, 18, 52},
                 0, GREEN);
         else
-            draw_obj(i, app->rot, slot.x + 10, slot.y + 10, 38, &app->assets);
-        if ((int)app->tool == i)
+            draw_obj(i, app->rot, slot.x + 7, slot.y + 11, 36, &app->assets);
+        if (k < 9)
+            text_draw(TextFormat("%d", k + 1), slot.x + 4, slot.y + 2, 14,
+                RAYWHITE);
+        if (app->tool == i)
             DrawRectangleLinesEx(slot, 5, ORANGE);
     }
+    text_draw(name, 712, GROUND_Y + 20, 26, BLACK);
+    text_draw(TextFormat("%d objets", (int)app->lvl->nb_obj), 712,
+        GROUND_Y + 60, 20, BLACK);
+}
+
+// apercu transparent de l'objet dans la case visee
+static void ghost(t_app *app)
+{
+    Vector2 m = mouse_world(app);
+    double b = screen_pos_x(100);
+    double x = floor(m.x / b) * b;
+    double y = GROUND_Y - (floor((GROUND_Y - m.y) / b) + 1) * b;
+    const t_def *d = obj_def(app->tool);
+    Rectangle r = obj_rect(x, y, b, d->img, app->rot);
+    Texture2D tex = app->assets.objs[d->tex];
+    double w = d->img.width * b;
+    double h = d->img.height * b;
+
+    if (!mouse_on_grid() || app->selecting || x < 0 || y >= GROUND_Y)
+        return ;
+    if (tex.id)
+        DrawTexturePro(tex, (Rectangle){0, 0, tex.width, tex.height},
+            (Rectangle){r.x + r.width / 2, r.y + r.height / 2, w, h},
+            (Vector2){w / 2, h / 2}, app->rot * 90, Fade(WHITE, 0.45f));
+    DrawRectangleLinesEx((Rectangle){x, y, b, b}, 2, Fade(YELLOW_UI, 0.8f));
 }
 
 int editor_unsaved(t_app *app)
@@ -324,6 +383,12 @@ static int save_level(t_app *app)
     }
     app->message = "Sauvegarde OK";
     app->saved_hash = lvl_hash(app->lvl);
+    // si les objets ont change, l'ancien record ne vaut plus
+    const char *path = TextFormat(CUSTOM_DIR "/%s.lvl", app->name);
+    char copy[512];
+    TextCopy(copy, path);
+    t_stats stats = stats_load(copy, app->lvl);
+    stats_save(copy, &stats);
     return (1);
 }
 
@@ -418,6 +483,7 @@ void editor_screen(t_app *app)
         app->hitboxes = !app->hitboxes;
     draw_level(app);
     palette(app);
+    DrawRectangle(0, 0, SCREEN_X, 70, Fade(BLACK, 0.6f));
     level_options(app);
     // R : tourne la selection, ou a defaut l'objet a poser
     if (action_pressed(ACT_ROTATE))
@@ -447,12 +513,21 @@ void editor_screen(t_app *app)
             (Rectangle){330, 10, 180, 50}, "SAUVER") || action_pressed(ACT_SAVE)
         || (ctrl && IsKeyPressed(KEY_S)))
         save_level(app);
-    DrawText(TextFormat("%s  %s", app->name, app->message),
-        530, 10, 20, BLACK);
-    DrawText("clic G/D : poser/effacer  Maj : selectionner  "
-        "molette : deplacer  Ctrl : zoom", 530, 34, 16, GRAY);
-    DrawText("ECHAP : menu  (autres touches : menu TOUCHES)",
-        530, 52, 16, GRAY);
+    // KEY_W : la touche marquee Z sur un clavier AZERTY
+    if (choice((Rectangle){520, 10, 100, 50}, "Annuler") > 0
+        || (ctrl && (IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_W))))
+        history_step(app, 0);
+    if (choice((Rectangle){625, 10, 100, 50}, "Refaire") > 0
+        || (ctrl && IsKeyPressed(KEY_Y)))
+        history_step(app, 1);
+    int test = choice((Rectangle){730, 10, 90, 50}, "Tester") > 0;
+
+    text_draw(TextFormat("%s  -  %s", app->name, editor_unsaved(app)
+            ? "non sauvegard\u00e9" : "sauvegard\u00e9"), 835, 6, 20,
+        editor_unsaved(app) ? ORANGE : GREEN);
+    text_draw("clic G/D : poser/effacer   Maj : s\u00e9lection", 835, 30,
+        15, RAYWHITE);
+    text_draw("Ctrl+molette : zoom   Ctrl+Z / Ctrl+Y", 835, 48, 15, RAYWHITE);
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse_on_grid())
     {
         if (shift)
@@ -478,7 +553,8 @@ void editor_screen(t_app *app)
         paint(app, 0);
     else if (app->painting && IsMouseButtonDown(MOUSE_BUTTON_RIGHT))
         paint(app, 1);
-    if (action_pressed(ACT_TEST))
+    history_update(app);
+    if (test || action_pressed(ACT_TEST))
     {
         app->selecting = 0;
         start_play(app, EDITOR);

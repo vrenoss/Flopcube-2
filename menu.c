@@ -110,6 +110,12 @@ static int level_list(t_app *app, const char *dir, int top, int rows,
             snprintf(path, size, "%s", file);
             clicked = 1;
         }
+        t_stats s = stats_read(file);
+
+        text_draw(TextFormat("%d essais", s.attempts), 908, top + i * 72 + 6,
+            20, RAYWHITE);
+        text_draw(TextFormat("record %d%%", s.best), 908, top + i * 72 + 32,
+            20, YELLOW_UI);
     }
     if (files.count == 0)
         text_draw("Aucun niveau", 550, top + 20, 30, GRAY);
@@ -139,6 +145,7 @@ void select_screen(t_app *app)
     {
         free_lvl(app->lvl);
         app->lvl = load_lvl(path);
+        TextCopy(app->lvl_path, path);
         if (app->lvl)
             start_play(app, SELECT);
         else
@@ -173,6 +180,7 @@ static void open_editor(t_app *app)
     app->scroll_y = 0;
     app->saved_hash = lvl_hash(app->lvl);
     app->confirm = 0;
+    history_reset(app);
 }
 
 void naming_screen(t_app *app)
@@ -193,25 +201,36 @@ void naming_screen(t_app *app)
     }
     if (IsKeyPressed(KEY_BACKSPACE) && len > 0)
         app->name[--len] = '\0';
-    title("YOUR LEVELS");
-    DrawRectangleLines(390, 150, 500, 60, YELLOW_UI);
-    text_draw(app->name, 410, 165, 30, BLACK);
-    if (len == 0)
-        text_draw("Level name...", 410, 165, 30, GRAY);
-    text_draw(app->message, 390, 605, 25, RED);
-    if ((button(app, BTN_OPEN, (Rectangle){490, 225, 300, 70}, "OPEN")
+    title("Tes niveaux");
+    DrawRectangleRounded((Rectangle){260, 150, 760, 480}, 0.04f, 8,
+        Fade(BLACK, 0.35f));
+    Rectangle box = {390, 170, 500, 60};
+    int exists = len > 0
+        && FileExists(TextFormat(CUSTOM_DIR "/%s.lvl", app->name));
+
+    DrawRectangleRec(box, RAYWHITE);
+    DrawRectangleLinesEx(box, 4, YELLOW_UI);
+    text_draw(len ? app->name : "Nom du niveau...", 410, 184, 30,
+        len ? BLACK : GRAY);
+    if ((int)(GetTime() * 2) % 2)    // curseur clignotant
+        DrawRectangle(len ? 412 + text_width(app->name, 30) : 406, 182,
+            3, 36, BLACK);
+    if ((button(app, BTN_LEVEL, (Rectangle){490, 245, 300, 60},
+                exists ? "Ouvrir" : "Cr\u00e9er")
             || IsKeyPressed(KEY_ENTER)) && len > 0)
         open_editor(app);
     char path[512];
 
+    text_draw("Ou reprends un niveau :", 390, 312, 22, RAYWHITE);
     if (app->screen == NAMING
-        && level_list(app, CUSTOM_DIR, 310, 4, path, sizeof path))
+        && level_list(app, CUSTOM_DIR, 345, 4, path, sizeof path))
     {
         snprintf(app->name, sizeof app->name, "%s",
             GetFileNameWithoutExt(path));
         open_editor(app);
     }
-    if (button(app, BTN_BACK, (Rectangle){40, 630, 200, 60}, "BACK")
+    text_draw(app->message, 390, 640, 25, RED);
+    if (button(app, BTN_BACK, (Rectangle){40, 640, 200, 60}, "BACK")
         || IsKeyPressed(KEY_ESCAPE))
         app->screen = MENU;
 }

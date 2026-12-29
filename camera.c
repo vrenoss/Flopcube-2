@@ -33,6 +33,13 @@ static void update_goal(t_app *app, double player_y)
         app->cam_goal = GROUND_Y;
 }
 
+// place la camera d'un coup sur le joueur (startpos)
+void snap_camera(t_app *app)
+{
+    update_goal(app, app->player->y);
+    app->cam_y = app->cam_goal;
+}
+
 Camera2D play_camera(t_app *app, double player_x, double player_y, double dt)
 {
     update_goal(app, player_y);

@@ -1,4 +1,5 @@
 #include "font.h"
+#include "screen.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -87,4 +88,43 @@ void draw_splash(float x, float y)
         origin, -15, size, 1, DARKBROWN);
     DrawTextPro(g_font, g_splash, (Vector2){x, y},
         origin, -15, size, 1, GOLD);
+}
+// chaque lettre danse comme le 2 : couleurs, sauts, balancement, pirouette
+static void dancing_text(const char *text, float y, float size, float age)
+{
+    float t = GetTime();
+    float grow = age < 0.25f ? 0.3f + 2.8f * age : 1;    // surgit
+    float s = size * grow * (1 + 0.08f * sinf(t * 6));
+    float x = (SCREEN_X - MeasureTextEx(g_font, text, s, 4).x) / 2;
+
+    for (int i = 0; text[i]; i++)
+    {
+        char letter[2] = {text[i], '\0'};
+        Vector2 m = MeasureTextEx(g_font, letter, s, 1);
+        // une pirouette a l'apparition, lettre apres lettre
+        float turn = age * 2.5f - i * 0.1f;
+        float flip = turn > 0 && turn < 1 ? cosf(turn * 2 * PI) : 1;
+        Vector2 pos = {x + m.x / 2, y - 14 * fabsf(sinf(t * 5 + i * 0.5f))};
+        Color color = ColorFromHSV(fmodf(t * 180 + i * 25, 360), 0.9f, 0.95f);
+        Rectangle src = GetGlyphAtlasRec(g_font, text[i]);
+        float h = s * src.height / g_font.baseSize;
+        float w = h * src.width / src.height * fabsf(flip);
+
+        x += m.x + 4;
+        if (text[i] == ' ')
+            continue ;
+        if (flip < 0)
+            src.width = -src.width;
+        DrawTexturePro(g_font.texture, src,
+            (Rectangle){pos.x + 4, pos.y + 4, w, h},
+            (Vector2){w / 2, h / 2}, 12 * sinf(t * 6 + i), Fade(BLACK, 0.6f));
+        DrawTexturePro(g_font.texture, src, (Rectangle){pos.x, pos.y, w, h},
+            (Vector2){w / 2, h / 2}, 12 * sinf(t * 6 + i), color);
+    }
+}
+
+void draw_new_best(int percent, float age, float y)
+{
+    dancing_text("NEW BEST!", y, 70, age);
+    dancing_text(TextFormat("%d%%", percent), y + 110, 120, age);
 }

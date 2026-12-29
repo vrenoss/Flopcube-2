@@ -27,6 +27,8 @@ static const t_bind g_binds[ACT_COUNT] = {
     [ACT_TEST] = {"Tester le niveau", EDIT, {KEY_ENTER}},
     [ACT_JUMP] = {"Sauter", GAME, {KEY_SPACE}},
     [ACT_FULLSCREEN] = {"Plein ecran", ALL, {KEY_F11}},
+    [ACT_CHECKPOINT] = {"Poser un checkpoint", GAME, {KEY_C}},
+    [ACT_UNCHECKPOINT] = {"Retirer un checkpoint", GAME, {KEY_X}},
 };
 
 static int g_keys[ACT_COUNT][SLOTS];
@@ -150,18 +152,18 @@ void keys_screen(t_app *app)
         "(clavier AZERTY : W = Z, A = Q)", 320, 68, 18, GRAY);
     for (int a = 0; a < ACT_COUNT; a++)
     {
-        int y = 100 + a * 40;
+        int y = 100 + a * 35;
 
-        text_draw(g_binds[a].label, 250, y + 8, 20, BLACK);
+        text_draw(g_binds[a].label, 250, y + 5, 20, RAYWHITE);
         for (int i = 0; i < SLOTS; i++)
         {
-            Rectangle r = {520 + i * 180, y, 170, 34};
+            Rectangle r = {520 + i * 180, y, 170, 30};
             int waiting = (g_wait_action == a && g_wait_slot == i);
             int over = CheckCollisionPointRec(mouse, r);
 
             DrawRectangleRec(r, waiting ? ORANGE : over ? YELLOW_HOVER : YELLOW_UI);
             text_draw(waiting ? "..." : key_name(g_keys[a][i]),
-                r.x + 12, r.y + 7, 20, BLACK);
+                r.x + 12, r.y + 5, 20, BLACK);
             if (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
             {
                 g_wait_action = a;

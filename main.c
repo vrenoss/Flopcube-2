@@ -77,6 +77,7 @@ int main(void)
             (Vector2){0, 0}, 0.0f, WHITE);
         EndDrawing();
     }
+    clear_checkpoints(&app);
     free_lvl(app.lvl);
     free(app.player);
     unload_assets(&app.assets);

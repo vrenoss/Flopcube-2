@@ -16,6 +16,19 @@
 #include "collision.h"
 #include "keys.h"
 #include "font.h"
+#include "stats.h"
+#include "startpos.h"
+
+# define MAX_CHECKPOINTS 256
+
+typedef struct s_checkpoint
+{
+    t_player    player;
+    char        *used;          // objets deja declenches
+    double      cam_y;
+    double      cam_goal;
+    double      time;           // instant de la musique
+} t_checkpoint;
 
 typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, QUIT } t_screen;
 
@@ -45,6 +58,20 @@ typedef struct s_app
     int         confirm;        // fenetre "non sauvegarde" ouverte
     int         quit_after;     // on voulait fermer le jeu
     int         res;            // resolution choisie
+    char        lvl_path[512];  // niveau lance depuis la liste
+    t_stats     stats;
+    int         paused;
+    int         done;           // niveau termine
+    int         practice;
+    int         attempt;        // essai affiche en jeu
+    int         new_best;       // pourcentage a feter, 0 = rien
+    double      best_time;
+    double      level_time;     // secondes depuis le debut du niveau
+    int         startpos;       // parti d'un startpos : pas de record
+    int         skip_frame;     // apres un saut dans la musique
+    double      end_x;          // position de fin du niveau
+    t_checkpoint cps[MAX_CHECKPOINTS];
+    int         nb_cps;
 } t_app;
 
 int     button(t_app *app, t_btn id, Rectangle r, const char *label);
@@ -54,9 +81,14 @@ void    naming_screen(t_app *app);
 void    editor_screen(t_app *app);
 int     editor_unsaved(t_app *app);
 void    play_screen(t_app *app);
+void    clear_checkpoints(t_app *app);
+void    history_reset(t_app *app);
+void    history_update(t_app *app);
+void    history_step(t_app *app, int redo);
 void    keys_screen(t_app *app);
 void    start_play(t_app *app, t_screen back);
 void    reset_camera(t_app *app);
+void    snap_camera(t_app *app);
 Camera2D play_camera(t_app *app, double player_x, double player_y, double dt);
 void    draw_background(t_app *app, double player_x);
 void    draw_bounds(t_app *app, double player_x);
