@@ -7,4 +7,7 @@ void community_close(void);
 void community_record(int down);
 void community_restart(void);
 void community_finish(t_app *a);
+void level_card(t_app *a);
+void open_card(t_app *a,t_screen back,int online);
+void score_poll(t_app *a);
 #endif

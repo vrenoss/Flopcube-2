@@ -1,1 +1,8 @@
 save/
+
+community.sqlite*
+community/
+.venv/
+__pycache__/
+/app
+/verify

@@ -75,6 +75,19 @@ static void trigger(t_player *p, t_obj *o, Rectangle box)
             || kind == KIND_ORB_BLACK))
         return ;
     o->used = 1;
+    if(kind==KIND_MINI || kind==KIND_FULL){
+        p->mini=kind==KIND_MINI;
+        double size=p->base_size*(p->mini?.6:1);
+        double dy=(p->size-size)*(p->on_ground ? (p->grav>0) : .5);
+        p->y+=dy; p->prev_y+=dy; p->size=size;
+        p->trail_len=0;
+        return;
+    }
+    if(kind==KIND_PAD_BLUE){
+        int target=(o->rot&1) ? ((box.x<o->x+o->w/2)?-1:1)
+                              : ((box.y<o->y+o->w/2)?1:-1);
+        if(p->grav==target)return;
+    }
     if (orb || kind == KIND_PAD_YELLOW || kind == KIND_PAD_BLUE)
         fx_trigger(kind, box, p->size);
     if (orb)
@@ -199,7 +212,7 @@ static void ride_slopes(t_player *p, t_lvl *lvl)
         double depth = side * (p->y - target);
         double before = side * (p->prev_y - prev);
         double tolerance = fmax(fabs(s.gradient), fabs(last)) * fabs(dx) + 0.03;
-        if (before > tolerance || depth < -tolerance || depth > radius * 0.6)
+        if (before > tolerance || depth < -0.01 || depth > radius * 0.6)
             continue;
         if (depth < -0.01 && !last && fabs(p->vy) > screen_pos_y(GRAVITY) * STEP + 0.001)
             continue;
@@ -215,11 +228,11 @@ static void ride_slopes(t_player *p, t_lvl *lvl)
     if (best_side)
     {
         p->y = best;
-        p->vy = 0;
+        p->vy = gradient * best_side > 0 ? gradient * vx : 0;
         p->slope = gradient;
         p->on_ground = p->mode != MODE_BALL || best_side == p->grav;
     }
-    if (last && !p->slope && !p->on_ground)
+    if (last*p->grav < 0 && !p->slope && !p->on_ground && fabs(p->vy)<screen_pos_y(GRAVITY)*STEP+.01)
     {
         double limit = jump_speed(p);
         if (p->mode == MODE_SHIP || p->mode == MODE_UFO)
@@ -267,6 +280,7 @@ void check_collisions(t_player *p, t_lvl *lvl)
         t_obj *o = lvl->objs[i];
         Rectangle box = obj_box(o);
 
+        if (box.width<=0 || box.height<=0) continue;
         if (o->y < top)
             top = o->y;
         if (obj_def(o->type)->kind == KIND_SLOPE)
@@ -287,7 +301,8 @@ void check_collisions(t_player *p, t_lvl *lvl)
             if (CheckCollisionRecs(player_red(p), box))
             {
                 kill_player(p);
-                return ;
+                if(p->dead)return;
+                continue;
             }
             continue ;
         }
@@ -297,14 +312,16 @@ void check_collisions(t_player *p, t_lvl *lvl)
             if (box.width > 0 && CheckCollisionRecs(player_blue(p), box))
             {
                 kill_player(p);
-                return ;
+                if(p->dead)return;
+                continue;
             }
             continue ;
         }
         if (CheckCollisionRecs(player_blue(p), box))
         {
             kill_player(p);
-            return ;
+            if(p->dead)return;
+            continue;
         }
         if (!p->slope)
             land(p, box, margin);

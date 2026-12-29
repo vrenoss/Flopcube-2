@@ -30,10 +30,11 @@ typedef struct s_checkpoint
     double      time;           // instant de la musique
 } t_checkpoint;
 
-typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, COMMUNITY, VERIFY, QUIT } t_screen;
+typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, COMMUNITY, VERIFY, CARD, QUIT } t_screen;
 
 typedef struct s_app
 {
+    int noclip, ticks, unsafe_ticks;
     t_screen    screen;
     t_screen    back;           // ecran ou revenir apres une partie
     t_assets    assets;

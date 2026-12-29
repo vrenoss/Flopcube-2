@@ -149,7 +149,7 @@ void select_screen(t_app *app)
         app->lvl = load_lvl(path);
         TextCopy(app->lvl_path, path);
         if (app->lvl)
-            start_play(app, SELECT);
+            open_card(app, SELECT, 0);
         else
             app->message = "Invalid level file";
     }

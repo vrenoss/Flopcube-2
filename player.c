@@ -14,7 +14,8 @@ t_player *create_player(double x, double y, double size)
     player->y = y;
     player->prev_y = y;
     player->jump_force = JUMP_FORCE;
-    player->size = size;
+    player->base_size = player->size = size;
+    player->mini = player->noclip = player->contact = 0;
     player->slope = 0;
     player->angle = 0;
     player->prev_angle = 0;
@@ -136,7 +137,7 @@ void    draw_player(t_player *p, t_assets *assets, double alpha)
 double jump_speed(const t_player *p)
 {
     // le - GRAVITY / 2 conserve exactement l'ancienne courbe
-    return -screen_pos_y(p->jump_force - GRAVITY / 2.0);
+    return -screen_pos_y(p->jump_force - GRAVITY / 2.0) * (p->mini ? 0.83 : 1);
 }
 
 // orb et pad jaunes : on repart a l'oppose de la gravite
@@ -201,6 +202,8 @@ void    move_forward(t_player *player, double dist)
 
 void    reset_player(t_player *player)
 {
+    player->size=player->base_size;
+    player->mini=player->contact=player->noclip=0;
     player->x = PLAYER_SCREEN_X;
     player->y = GROUND_Y - player->size;
     player->prev_x = player->x;
@@ -223,6 +226,7 @@ void    reset_player(t_player *player)
 
 void    kill_player(t_player *p)
 {
+    if (p->noclip) { p->contact=1; return; }
     p->dead = PHYSICS_HZ / 2;   // 0,5 s
     p->prev_x = p->x;
     p->prev_y = p->y;

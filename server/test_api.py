@@ -43,3 +43,23 @@ assert client.get('/play/1').status_code==404
 assert client.post('/action/2/restore',headers=m).is_success
 assert client.get('/levels?tab=approved').json()[0]['rev']==1
 print('Community API and replay tests OK')
+
+assert client.post('/friend/Alice/add',headers=m).is_success
+assert client.get('/levels?tab=friends',headers=m).json()==[]
+assert client.get('/profile/Alice').json()['cp']==1
+assert client.get('/profile/Alice',headers=a).json()['people'][0]['received']==1
+assert client.post('/friend/Moderator/add',headers=a).is_success
+assert client.get('/levels?tab=friends',headers=m).json()[0]['title']=='Test'
+assert client.get('/levels?creator=Alice').json()[0]['owner']=='Alice'
+assert client.get('/levels?creator=Moderator').json()==[]
+assert client.post('/friend/Alice/remove',headers=m).is_success
+assert client.get('/levels?tab=friends',headers=m).json()==[]
+def finish(data):
+    return client.post('/finish/rated/1',headers=m,content=data)
+assert finish(b'bad').status_code==422
+assert finish(level(150)[36:]).json()['earned']==7
+assert finish(level(150)[36:]).json()['earned']==0
+assert client.get('/profile/Moderator').json()['fp']==7
+assert client.post('/finish/rated/2',headers=a,content=b'a').status_code==409
+assert client.post('/finish/official/test',headers=m,content=b'bad').status_code==422
+print('Friends, profiles, replay rewards OK')

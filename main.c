@@ -3,7 +3,8 @@
 
 static void draw_screen(t_app *app)
 {
-    if (app->screen == COMMUNITY)
+    if (app->screen == CARD) level_card(app);
+    else if (app->screen == COMMUNITY)
         community_screen(app);
     else if (app->screen == MENU)
         menu_screen(app);
@@ -21,13 +22,17 @@ static void draw_screen(t_app *app)
 
 int main(void)
 {
+#ifdef _WIN32
+    extern void use_executable_folder(void);
+    use_executable_folder();
+#endif
     InitWindow(SCREEN_X, SCREEN_Y, "Flopcube");
     load_font();
     InitAudioDevice();
     SetExitKey(KEY_NULL); // ECHAP sert a revenir en arriere
     SetTargetFPS(720);
 
-    t_app app = {.screen = MENU, .message = ""};
+    static t_app app = {.screen = MENU, .message = ""};
     // le jeu est dessine en 1280x720, puis agrandi a la taille de la fenetre
     RenderTexture2D canvas = LoadRenderTexture(SCREEN_X, SCREEN_Y);
 
@@ -66,7 +71,9 @@ int main(void)
         SetMouseScale(1 / scale, 1 / scale);
         BeginTextureMode(canvas);
         ClearBackground(DARK_BG);
+
         draw_screen(&app);
+        score_poll(&app);
         // la musique ne joue que pendant la partie
         if (app.screen != EDITOR || app.confirm)
             app.preview = 0;

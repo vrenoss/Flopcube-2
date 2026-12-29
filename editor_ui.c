@@ -37,9 +37,9 @@ static const t_cat g_cats[] = {
     {"Spikes", 1, {OBJ_SPIKE}},
     {"Orbs & pads", 6, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
         OBJ_PAD_BLUE, OBJ_ORB_GREEN, OBJ_ORB_BLACK}},
-    {"Portals", 7, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
+    {"Portals", 9, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
         OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO, OBJ_PORTAL_INVERT,
-        OBJ_PORTAL_NORMAL}},
+        OBJ_PORTAL_NORMAL, OBJ_MINI, OBJ_FULL}},
     {"Speed", 3, {OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3}},
     {"Start", 1, {OBJ_STARTPOS}},
 };

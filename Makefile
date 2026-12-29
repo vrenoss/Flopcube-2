@@ -1,26 +1,32 @@
+.DEFAULT_GOAL := all
 NAME = app
 CFLAGS = -ffp-contract=off -Wall -Wextra
 LDLIBS = -lraylib -lm -lcurl
 
+all: $(NAME) verify
+
 $(NAME): $(wildcard *.c) $(wildcard *.h)
 	$(CC) $(CFLAGS) $(wildcard *.c) -o $@ $(LDLIBS)
 
-run: $(NAME)
+run: all
 	./$(NAME)
 
 clean:
-	rm -f $(NAME)
+	rm -f $(NAME) verify
 
-.PHONY: run clean
+.PHONY: all run clean
 
 .PHONY: test
 test:
-	$(CC) $(CFLAGS) -I. tests/slopes.c effects.c assets.c collision.c lvl.c lvl_file.c modes.c obj.c player.c screen.c slope.c -o tests/slopes $(LDLIBS)
+	$(CC) $(CFLAGS) -I. tests/slopes.c effects.c assets.c collision.c lvl.c lvl_file.c platform.c modes.c obj.c player.c screen.c slope.c -o tests/slopes $(LDLIBS)
 	./tests/slopes
 	rm -f tests/slopes
-	$(CC) $(CFLAGS) -I. tests/orbs.c effects.c assets.c collision.c lvl.c lvl_file.c modes.c obj.c player.c screen.c slope.c -o tests/orbs $(LDLIBS)
+	$(CC) $(CFLAGS) -I. tests/orbs.c effects.c assets.c collision.c lvl.c lvl_file.c platform.c modes.c obj.c player.c screen.c slope.c -o tests/orbs $(LDLIBS)
 	./tests/orbs
 	rm -f tests/orbs
+	$(CC) $(CFLAGS) -I. tests/extra.c effects.c assets.c collision.c lvl.c lvl_file.c platform.c modes.c obj.c player.c screen.c slope.c -o tests/extra $(LDLIBS)
+	./tests/extra
+	rm -f tests/extra
 
 verify: server/verify.c $(wildcard *.h) $(wildcard *.c)
-	$(CC) -O2 -ffp-contract=off -I. server/verify.c effects.c assets.c collision.c lvl.c lvl_file.c modes.c obj.c player.c screen.c slope.c startpos.c -o verify $(LDLIBS)
+	$(CC) -O2 -ffp-contract=off -I. server/verify.c effects.c assets.c collision.c lvl.c lvl_file.c platform.c modes.c obj.c player.c screen.c slope.c startpos.c -o verify $(LDLIBS)

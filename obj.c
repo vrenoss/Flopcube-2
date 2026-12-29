@@ -5,6 +5,8 @@
 
 // img et hit : x, y, largeur, hauteur en fraction d'une case
 static const t_def g_defs[OBJ_COUNT] = {
+    [OBJ_MINI] = {"Mini",0,{0,-1,1,2},{.15,-1,.7,2},TEX_PORTAL_CUBE,KIND_MINI},
+    [OBJ_FULL] = {"Full size",0,{0,-1,1,2},{.15,-1,.7,2},TEX_PORTAL_CUBE,KIND_FULL},
     [OBJ_SLOPE] = {"Slope 1x1", 0, {0,0,1,1}, {0,0,1,1}, TEX_SLOPE_1, KIND_SLOPE},
     [OBJ_SLOPE_LONG] = {"Slope 2x1", 0, {0,0,2,1}, {0,0,2,1}, TEX_SLOPE_LONG_1, KIND_SLOPE},
     [OBJ_SLOPE_MIRROR] = {"Slope 2x1 mirror", 0, {0,0,2,1}, {0,0,2,1}, TEX_SLOPE_LONG_1, KIND_SLOPE},
@@ -101,6 +103,15 @@ void draw_obj_alpha(t_type type, int rot, double x, double y, double size,
     double h = d->img.height * size;
     Rectangle dst = {r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h};
 
+    if (type==OBJ_MINI || type==OBJ_FULL) {
+        Color c=Fade(type==OBJ_MINI ? PINK : LIME,alpha);
+        int cx=r.x+r.width/2, cy=r.y+r.height/2;
+        DrawEllipse(cx,cy,r.width*.45,r.height*.49,c);
+        DrawEllipse(cx,cy,r.width*.36,r.height*.43,Fade(BLACK,alpha));
+        int side=size*(type==OBJ_MINI?.23:.53);
+        DrawRectangle(cx-side/2,cy-side/2,side,side,c);
+        return;
+    }
     if ((d->kind == KIND_ORB_GREEN || d->kind == KIND_ORB_BLACK)
         && !assets->objs[d->tex].id)
     {

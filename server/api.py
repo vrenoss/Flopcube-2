@@ -20,10 +20,13 @@ def db():
 with closing(db()) as c:
     c.executescript("""
     PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS friends(src TEXT COLLATE NOCASE,dst TEXT COLLATE NOCASE,PRIMARY KEY(src,dst));
+    CREATE TABLE IF NOT EXISTS awards(owner TEXT COLLATE NOCASE,stage TEXT,points INTEGER,PRIMARY KEY(owner,stage));
     CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY COLLATE NOCASE,salt BLOB,pw BLOB,role TEXT DEFAULT 'player');
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expires INT);
     CREATE TABLE IF NOT EXISTS levels(id INTEGER PRIMARY KEY,owner TEXT,title TEXT,hidden INT DEFAULT 0,UNIQUE(owner,title));
     CREATE TABLE IF NOT EXISTS versions(id INTEGER PRIMARY KEY,level INT,rev INT,data BLOB,replay BLOB,state TEXT DEFAULT 'pending',rating INT DEFAULT 0,UNIQUE(level,rev));
+    CREATE INDEX IF NOT EXISTS revision_idx ON versions(level,id);
     CREATE TABLE IF NOT EXISTS likes(level INT,owner TEXT,PRIMARY KEY(level,owner));
     CREATE TABLE IF NOT EXISTS reports(level INT,owner TEXT,PRIMARY KEY(level,owner));
     CREATE TABLE IF NOT EXISTS audit(version INT,actor TEXT,action TEXT,rating INT,stamp INT);
@@ -83,7 +86,11 @@ def verify(data,keys):
     require(0<n<=8000 and len(data)>=pos+10 and len(data)==pos+10+data[pos+3] and data[pos+3]<64 and zlib.crc32(data[14:])==crc,'Invalid level',400)
     require(data[-2]<3 and data[-1]<5 and re.fullmatch(rb"[A-Za-z0-9 _.'()-]*",data[pos+4:-6]) and b'..' not in data[pos+4:-6],'Invalid metadata',400)
     for x,y,t,flip in struct.iter_unpack('<IHBB',data[14:pos]):
-        require(x<100000 and y<10000 and (t&63)<33 and (t&63) not in (2,22) and not flip&~12,'Remove StartPos or invalid object',400)
+        require(x<100000 and y<10000 and (t&63)<35 and (t&63) not in (2,22) and not flip&~12,'Remove StartPos or invalid object',400)
+    simulate(data,keys)
+
+def simulate(data,keys):
+    require(0<len(keys)<=432000,"Invalid run",400)
     with slots,tempfile.TemporaryDirectory() as d:
         a,b=Path(d)/'map',Path(d)/'keys'
         a.write_bytes(data)
@@ -91,6 +98,7 @@ def verify(data,keys):
         try:
             proc=subprocess.run([root/('verify.exe' if os.name=='nt' else 'verify'),a,b],timeout=15)
         except subprocess.TimeoutExpired: raise HTTPException(422,'Replay too complex')
+        except OSError: raise HTTPException(503,'Replay verifier unavailable')
         require(proc.returncode==0,'Replay failed',422)
 
 @app.post('/publish/{title}')
@@ -113,20 +121,27 @@ async def publish(title:str,request:Request):
         return dict(id=lid,rev=rev)
 
 @app.get('/levels')
-def levels(request:Request,tab:str='all',page:int=Query(0,ge=0,le=100000),q:str='',difficulty:int=0):
+def levels(request:Request,tab:str='all',page:int=Query(0,ge=0,le=100000),q:str='',difficulty:int=0,creator:str=''):
     with closing(db()) as c:
-        u=user(c,request) if tab in ('mine','mod') else None
+        u=user(c,request) if tab in ('mine','mod','friends') else None
         if tab=='mod': require(u['role'] in ('admin','mod'),'Forbidden',403)
         approved="AND state='approved'" if tab=='approved' else ''
         where='1' if tab=='mod' else 'hidden=0'
+        args=[]
+        if tab=='friends':
+            where+=" AND EXISTS(SELECT 1 FROM friends a JOIN friends b ON a.src=b.dst AND a.dst=b.src WHERE a.src=? AND a.dst=l.owner)"
+            args.append(u['name'])
+        if creator:
+            where+=" AND l.owner=? COLLATE NOCASE"
+            args.append(creator)
         order='reports DESC,v.id DESC' if tab=='mod' else 'likes DESC,v.id DESC' if tab=='popular' else 'v.id DESC'
-        rows=c.execute(f"""SELECT l.id,v.id AS vid,title,l.owner,rev,state,rating,hidden,
+        rows=c.execute(f"""SELECT l.id,v.id AS vid,title,l.owner,rev,state,rating,hidden,length(v.replay) AS ticks,
           (SELECT count(*) FROM likes WHERE level=l.id) likes,
           (SELECT count(*) FROM reports WHERE level=l.id) reports
           FROM levels l JOIN versions v ON v.id=(SELECT max(id) FROM versions WHERE level=l.id {approved})
           WHERE {where} AND (?='' OR l.owner=?) AND (title LIKE ? OR l.owner LIKE ? OR CAST(l.id AS TEXT)=?)
           AND (?=0 OR rating=?) ORDER BY {order} LIMIT 7 OFFSET ?""",
-          ((u['name'] if tab=='mine' else ''),u['name'] if u else '',f'%{q}%',f'%{q}%',q,difficulty,difficulty,page*6))
+          (*args,(u['name'] if tab=='mine' else ''),u['name'] if u else '',f'%{q}%',f'%{q}%',q,difficulty,difficulty,page*6))
         return [dict(r) for r in rows]
 
 @app.get('/play/{vid}')
@@ -167,3 +182,65 @@ if __name__=='__main__':
         if not c.execute('UPDATE users SET role=? WHERE name=?',(role,name)).rowcount: sys.exit('Unknown account')
         c.execute('DELETE FROM sessions WHERE owner=? COLLATE NOCASE',(name,))
         print(name,role)
+
+@app.get('/profile/{name}')
+def profile(name:str,request:Request,page:int=Query(0,ge=0,le=100000)):
+    with closing(db()) as c:
+        me=user(c,request)['name'] if request.headers.get('authorization') else ''
+        row=c.execute('SELECT name FROM users WHERE name=?',(name,)).fetchone()
+        require(row,'Unknown player',404)
+        name=row[0]
+        fp=c.execute('SELECT coalesce(sum(points),0) FROM awards WHERE owner=?',(name,)).fetchone()[0]
+        cp=c.execute("""SELECT count(*) FROM levels WHERE owner=? AND hidden=0 AND
+          EXISTS(SELECT 1 FROM versions WHERE level=levels.id AND state='approved')""",(name,)).fetchone()[0]
+        def follows(a,b):
+            return int(bool(c.execute('SELECT 1 FROM friends WHERE src=? AND dst=?',(a,b)).fetchone()))
+        people=[]
+        if name==me:
+            people=[dict(r) for r in c.execute("""SELECT dst AS name,1 AS sent,
+              EXISTS(SELECT 1 FROM friends b WHERE b.dst=a.src AND b.src=a.dst) AS received
+              FROM friends a WHERE src=? UNION ALL SELECT src,0,1 FROM friends a WHERE dst=?
+              AND NOT EXISTS(SELECT 1 FROM friends b WHERE b.dst=a.src AND b.src=a.dst)
+              ORDER BY sent,name LIMIT 6 OFFSET ?""",(me,me,page*5))]
+        return dict(name=name,fp=fp,cp=cp,sent=follows(me,name),received=follows(name,me),people=people)
+
+@app.post('/friend/{name}/{op}')
+def friend(name:str,op:str,request:Request):
+    with closing(db()) as c,c:
+        me=user(c,request)['name']
+        other=c.execute('SELECT name FROM users WHERE name=?',(name,)).fetchone()
+        require(other and other[0]!=me and op in ('add','remove'),'Invalid friend',400)
+        if op=='add':
+            c.execute('INSERT OR IGNORE INTO friends VALUES(?,?)',(me,other[0]))
+        else:
+            c.execute('DELETE FROM friends WHERE (src=? AND dst=?) OR (src=? AND dst=?)',(me,name,name,me))
+        return {'ok':True}
+
+@app.post('/finish/{kind}/{stage}')
+async def finish(kind:str,stage:str,request:Request):
+    with closing(db()) as c:
+        me=user(c,request)['name']
+        if kind=='official':
+            maps={f.stem:f for f in (root/'lvl'/'official').glob('*.lvl')}
+            require(stage in maps,'Unknown official level',404)
+            data=maps[stage].read_bytes()
+            points=5
+            key='official:'+stage
+        else:
+            require(kind=='rated' and re.fullmatch('[0-9]{1,10}',stage),'Invalid version',400)
+            row=c.execute("""SELECT data,rating,level FROM versions v JOIN levels l ON v.level=l.id
+              WHERE v.id=? AND hidden=0 AND state='approved'""",(stage,)).fetchone()
+            require(row,'Not rated',409)
+            data,points,lid=row
+            key='level:'+str(lid)
+        if c.execute('SELECT 1 FROM awards WHERE owner=? AND stage=?',(me,key)).fetchone():
+            return {'earned':0}
+    keys=await request.body()
+    await run_in_threadpool(simulate,data,keys)
+    with closing(db()) as c,c:
+        c.execute('BEGIN IMMEDIATE')
+        if kind=='rated':
+            require(c.execute("""SELECT 1 FROM versions v JOIN levels l ON v.level=l.id
+                WHERE v.id=? AND hidden=0 AND state='approved' AND rating=?""",(stage,points)).fetchone(),'Rating changed',409)
+        added=c.execute('INSERT OR IGNORE INTO awards VALUES(?,?,?)',(me,key,points)).rowcount
+        return {'earned':points*added}

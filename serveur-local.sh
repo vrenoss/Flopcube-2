@@ -6,5 +6,5 @@ if ! cmp -s server/requirements.txt .venv/installed.txt; then
     .venv/bin/python -m pip install -r server/requirements.txt
     cp server/requirements.txt .venv/installed.txt
 fi
-chmod +x verify
+make verify
 exec .venv/bin/python -m uvicorn server.api:app --host 127.0.0.1 --port 8000

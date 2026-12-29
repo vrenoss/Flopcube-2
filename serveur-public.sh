@@ -18,10 +18,6 @@ echo "Adresse du serveur : $url"
 if ! grep -Fq "\"$url\"" community.c; then
     echo "Adresse différente ou source absente. Teste le client avec FLOPCUBE_API=$url ./app"
 fi
-"$py" -c 'import socket
-with socket.socket() as s:
-    try: s.bind(("127.0.0.1",8000))
-    except OSError: raise SystemExit("Port 8000 occupé. Arrête le serveur local avec Ctrl+C puis relance.")'
 "$py" -m uvicorn server.public:app --host 127.0.0.1 --port 8000 --limit-concurrency 32 --no-access-log &
 pid=$!
 cleanup() { kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; }
@@ -32,7 +28,7 @@ until curl --noproxy '*' -fs --max-time 2 http://127.0.0.1:8000/levels | "$py" -
 try: ok=isinstance(json.load(sys.stdin),list)
 except ValueError: ok=False
 sys.exit(not ok)'; do
-    kill -0 "$pid" 2>/dev/null || exit 1
+    kill -0 "$pid" 2>/dev/null || { echo "Uvicorn a échoué : consulte le message ci-dessus."; exit 1; }
     i=$((i+1)); [ "$i" -lt 20 ] || { echo "API locale indisponible"; exit 1; }
     sleep 1
 done

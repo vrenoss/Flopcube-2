@@ -40,7 +40,7 @@ void set_mode(t_player *p, t_mode mode, double center_y)
     p->slope = 0;
     p->mode = mode;
     p->on_ground = 0;
-    mode_band(mode, center_y, p->size, &p->floor_y, &p->ceil_y);
+    mode_band(mode, center_y, p->base_size, &p->floor_y, &p->ceil_y);
 }
 
 // marge entre le bord du carre et la hitbox (la wave est 3 fois plus petite)
@@ -117,7 +117,7 @@ void update_physics(t_player *p)
     {
         // 45 degres : aussi vite en hauteur qu'en avant, sans inertie
         double vy = (p->held ? -p->grav : p->grav)
-            * screen_pos_x(p->speed) / 60.0;
+            * screen_pos_x(p->speed) / 60.0 * (p->mini ? 2 : 1);
 
         if (p->trail_len == 0 || vy != p->trail_vy)
             add_trail(p);

@@ -28,10 +28,11 @@ static void run(int mode,int grav,int wide,int down,double speed)
     p->mode=mode;
     p->speed=speed;
     if(grav<0) p->ceil_y=base;
-    int hits=0, launched=0;
+    int hits=0, launched=0, airborne=0;
     while(p->x<7*b && !p->dead)
     {
         step(p,l);
+        if(down && !p->on_ground && p->vy*grav>0)airborne++;
         if(p->slope)
         {
             assert(p->on_ground);
@@ -40,7 +41,7 @@ static void run(int mode,int grav,int wide,int down,double speed)
         else if(hits && p->vy*grav<0) launched=1;
     }
     if(mode==MODE_WAVE) assert(p->dead);
-    else if(p->dead || hits<35*(1+wide) || (!down && !launched))
+    else if(p->dead || (down && airborne<2) || (!down && hits<35*(1+wide)) || (!down && !launched))
     {
         fprintf(stderr,"mode=%d grav=%d wide=%d down=%d speed=%.1f x=%.2f hits=%d dead=%d launch=%d\n",mode,grav,wide,down,speed,p->x/b,hits,p->dead,launched);
         exit(1);
@@ -123,7 +124,7 @@ static void chain(int mode, int grav, int down, int reverse, double speed)
         else if(seen && p->x+b/2<x-b/2) gap++;
         if(seen && p->slope) assert(fabs(p->y-previous)<4*screen_pos_x(speed)/PHYSICS_HZ);
     }
-    if(p->dead || contacts<100 || gap>0){
+    if(p->dead || (!down && (contacts<100 || gap>0))){
         fprintf(stderr,"chain: mode %d grav %d down %d reverse %d speed %.1f x %.3f contacts %d gap %d dead %d\n",mode,grav,down,reverse,speed,p->x/b,contacts,gap,p->dead);exit(1);
     }
     free(p);free_lvl(l);

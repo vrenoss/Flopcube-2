@@ -1,3 +1,4 @@
+int replace_file(const char *from, const char *to);
 #include "lvl.h"
 #include "screen.h"
 #include "player.h"
@@ -166,5 +167,5 @@ int save_lvl(const t_lvl *lvl, const char *path)
     if (file && fclose(file) != 0)
         ok = 0;
     free(data);
-    return (ok && rename(tmp, path) == 0);
+    return (ok && replace_file(tmp, path) == 0);
 }

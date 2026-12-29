@@ -1,3 +1,4 @@
+int replace_file(const char *from, const char *to);
 #include "stats.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +40,7 @@ void stats_save(const char *lvl_path, const t_stats *s)
         return ;
     fprintf(file, "%d %d %d %llu\n", s->attempts, s->best, s->practice, s->hash);
     if (fclose(file) == 0)
-        rename(tmp, path);
+        replace_file(tmp, path);
 }
 
 // si les objets du niveau ont change, les records repartent de zero

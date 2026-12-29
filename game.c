@@ -19,7 +19,7 @@ void clear_checkpoints(t_app *app)
 
 static int saved_run(t_app *app)    // un test depuis l'editeur ne compte pas
 {
-    return (app->back == SELECT);
+    return (app->back == SELECT && !app->noclip);
 }
 
 static void new_attempt(t_app *app)
@@ -45,8 +45,10 @@ static void spawn(t_app *app)
     t_obj *start = find_startpos(app->lvl);
 
     fx_reset();
-    if (app->back == VERIFY) community_restart();
+    community_restart();
     reset_player(app->player);
+    app->player->noclip=app->noclip;
+    app->ticks=app->unsafe_ticks=0;
     reset_objs(app->lvl);
     reset_camera(app);
     app->startpos = start != NULL;
@@ -87,6 +89,7 @@ void start_play(t_app *app, t_screen back)
             end = app->lvl->objs[i]->x;
     app->end_x = end + SCREEN_X / 2;
     app->back = back;
+    if(app->screen!=CARD) app->noclip=0;
     app->painting = 0;
     app->practice = 0;
     app->attempt = 0;
@@ -159,7 +162,7 @@ static void respawn(t_app *app)
     t_checkpoint *cp = &app->cps[app->nb_cps - 1];
 
     fx_reset();
-    if (app->back == VERIFY) community_restart();
+    community_restart();
     *app->player = cp->player;
     app->player->held = 0;
     app->player->buffer = 0;
@@ -190,8 +193,10 @@ static void physics_step(t_app *app)
     move_forward(p, screen_pos_x(p->speed) * PHYSICS_DT);
     update_physics(p);
     read_jump(p);
-    if (app->back == VERIFY) community_record(p->held);
+    community_record(p->held);
+    p->contact=0;
     check_collisions(p, app->lvl);
+    app->ticks++; app->unsafe_ticks+=p->contact;
     fx_player(p, was_grounded);
     if (p->dead)
     {
@@ -238,7 +243,8 @@ static void pause_menu(t_app *app)
 {
     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.65f));
     centered(app->done ? "Level complete!" : "Pause", 80, 60, YELLOW_UI);
-    if (app->startpos)
+    if(app->noclip) centered(TextFormat("Accuracy %.2f%%   /   No points",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),170,26,ORANGE);
+    else if (app->startpos)
         centered("Startpos: no record saved", 170, 26, ORANGE);
     else if (saved_run(app))
         centered(TextFormat("Attempts: %d    Best: %d%%    Practice: %d%%",
@@ -254,7 +260,7 @@ static void pause_menu(t_app *app)
         else
             set_pause(app, 0);
     }
-    else if (app->back != VERIFY && menu_button(app, 308,
+    else if (!app->noclip && app->back != VERIFY && menu_button(app, 308,
             app->practice ? "Normal mode" : "Practice mode"))
     {
         app->practice = !app->practice;
@@ -346,6 +352,8 @@ void play_screen(t_app *app)
     EndMode2D();
     DrawFPS(10, 10);
     hud(app, player_x);
+    if(app->noclip)
+        text_draw(TextFormat("NOCLIP   Accuracy %.2f%%",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),24,115,25,YELLOW_UI);
     // a la fin du niveau, le record s'affiche seul avant le menu
     if (app->new_best && GetTime() - app->best_time > 1.5)
         app->new_best = 0;

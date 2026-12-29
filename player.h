@@ -46,7 +46,8 @@ typedef struct s_player
     double prev_y;
     double vy;
     double jump_force;
-    double size;
+    double size, base_size;
+    int mini, noclip, contact;
     double angle;
     double prev_angle;
     double prev_x;

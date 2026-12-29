@@ -48,7 +48,7 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
         const t_def *d = obj_def(o->type);
         Rectangle box = obj_hit_rect(o->type, o->x, o->y, o->w, o->rot);
 
-        if ((d->kind >= KIND_PORTAL_INVERT && d->kind <= KIND_PORTAL_UFO)
+        if (d->kind==KIND_MINI || d->kind==KIND_FULL || (d->kind >= KIND_PORTAL_INVERT && d->kind <= KIND_PORTAL_UFO)
             || (d->kind >= KIND_SPEED_1 && d->kind <= KIND_SPEED_3))
             events[count++] = (t_event){box.x - p->size,
                 box.y + box.height / 2, d->kind};
@@ -63,7 +63,8 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
             time += (events[i].x - x) / screen_pos_x(p->speed);
             x = events[i].x;
         }
-        if (kind >= KIND_SPEED_1)
+        if(kind==KIND_MINI || kind==KIND_FULL){p->mini=kind==KIND_MINI;p->size=p->base_size*(p->mini?.6:1);}
+        else if (kind >= KIND_SPEED_1)
             p->speed = kind == KIND_SPEED_1 ? SPEED_1
                 : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
         else if (kind >= KIND_PORTAL_CUBE)
