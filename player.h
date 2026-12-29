@@ -8,6 +8,9 @@
 # define JUMP_FORCE -32
 # define GRAVITY 2.5
 # define PLAYER_SCREEN_X screen_pos_x(600)
+# define MAX_FALL 32
+# define ROTATION_SPEED 6.9
+# define SNAP_SPEED 20
 
 typedef struct s_player
 {
@@ -21,6 +24,7 @@ typedef struct s_player
     double prev_angle;
     double target_angle;
     double prev_x;
+    int    on_ground;
 } t_player;
 
 t_player    *create_player(double x, double y, double size);
@@ -29,5 +33,7 @@ void        draw_player(t_player *player, t_assets *assets, double alpha);
 void        check_player_input(t_player *player);
 void        update_physics(t_player *player);
 void        move_forward(t_player *player, double dist);
+void        update_rotation(t_player *player);
+void        reset_player(t_player *player);
 
 #endif
