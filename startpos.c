@@ -46,10 +46,10 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
     {
         t_obj *o = lvl->objs[i];
         const t_def *d = obj_def(o->type);
-        Rectangle box = obj_rect(o->x, o->y, o->w, d->hit, o->rot);
+        Rectangle box = obj_hit_rect(o->type, o->x, o->y, o->w, o->rot);
 
         if ((d->kind >= KIND_PORTAL_INVERT && d->kind <= KIND_PORTAL_UFO)
-            || d->kind >= KIND_SPEED_1)
+            || (d->kind >= KIND_SPEED_1 && d->kind <= KIND_SPEED_3))
             events[count++] = (t_event){box.x - p->size,
                 box.y + box.height / 2, d->kind};
     }
@@ -99,9 +99,9 @@ double x_at_time(const t_lvl *lvl, double size, double time)
         {
             const t_obj *o = lvl->objs[i];
             const t_def *d = obj_def(o->type);
-            double hit = obj_rect(o->x, o->y, o->w, d->hit, o->rot).x - size;
+            double hit = obj_hit_rect(o->type, o->x, o->y, o->w, o->rot).x - size;
 
-            if (d->kind >= KIND_SPEED_1 && hit > x && (!next || hit < at))
+            if ((d->kind >= KIND_SPEED_1 && d->kind <= KIND_SPEED_3) && hit > x && (!next || hit < at))
             {
                 next = o;
                 at = hit;

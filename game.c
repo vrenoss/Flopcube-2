@@ -1,3 +1,5 @@
+#include "community.h"
+#include "effects.h"
 #include "app.h"
 
 #define PHYSICS_DT (1.0 / PHYSICS_HZ)
@@ -42,6 +44,8 @@ static void spawn(t_app *app)
 {
     t_obj *start = find_startpos(app->lvl);
 
+    fx_reset();
+    if (app->back == VERIFY) community_restart();
     reset_player(app->player);
     reset_objs(app->lvl);
     reset_camera(app);
@@ -154,6 +158,8 @@ static void respawn(t_app *app)
     }
     t_checkpoint *cp = &app->cps[app->nb_cps - 1];
 
+    fx_reset();
+    if (app->back == VERIFY) community_restart();
     *app->player = cp->player;
     app->player->held = 0;
     app->player->buffer = 0;
@@ -169,6 +175,8 @@ static void physics_step(t_app *app)
 {
     t_player *p = app->player;
 
+    int was_grounded = p->on_ground;
+    fx_tick();
     if (p->dead)
     {
         p->prev_x = p->x;
@@ -182,7 +190,9 @@ static void physics_step(t_app *app)
     move_forward(p, screen_pos_x(p->speed) * PHYSICS_DT);
     update_physics(p);
     read_jump(p);
+    if (app->back == VERIFY) community_record(p->held);
     check_collisions(p, app->lvl);
+    fx_player(p, was_grounded);
     if (p->dead)
     {
         // la musique se coupe a la mort et reprend au bon endroit
@@ -197,6 +207,7 @@ static void physics_step(t_app *app)
     {
         record(app, 100);
         app->done = 1;
+        community_finish(app);
         music_stop();
     }
 }
@@ -215,7 +226,7 @@ static void centered(const char *text, int y, int size, Color color)
 static void leave_play(t_app *app)
 {
     clear_checkpoints(app);
-    app->screen = app->back;
+    app->screen = app->back == VERIFY ? COMMUNITY : app->back;
 }
 
 static int menu_button(t_app *app, int y, const char *label)
@@ -234,7 +245,7 @@ static void pause_menu(t_app *app)
                 app->stats.attempts, app->stats.best, app->stats.practice),
             170, 26, RAYWHITE);
     else
-        centered("Testing from the editor: nothing is saved",
+        centered(app->back == VERIFY ? "Verification run - quit to return to Publish" : app->back == COMMUNITY ? "Community level" : "Testing from the editor: nothing is saved",
             170, 24, RAYWHITE);
     if (menu_button(app, 230, app->done ? "Play again" : "Resume"))
     {
@@ -243,7 +254,7 @@ static void pause_menu(t_app *app)
         else
             set_pause(app, 0);
     }
-    else if (menu_button(app, 308,
+    else if (app->back != VERIFY && menu_button(app, 308,
             app->practice ? "Normal mode" : "Practice mode"))
     {
         app->practice = !app->practice;
@@ -251,7 +262,7 @@ static void pause_menu(t_app *app)
     }
     else if (!app->done && menu_button(app, 386, "Restart"))
         restart(app);
-    else if (menu_button(app, 464, "Quit")
+    else if (menu_button(app, 464, app->back == VERIFY ? "Back to Publish" : "Quit")
         || (app->done && IsKeyPressed(KEY_ESCAPE)))
         leave_play(app);
 }
@@ -327,7 +338,9 @@ void play_screen(t_app *app)
     draw_bounds(app, player_x);
     draw_objs(app->lvl, &app->assets, 0);
     draw_checkpoints(app);
-    draw_player(p, &app->assets, alpha);
+    fx_draw();
+    if (!p->dead)
+        draw_player(p, &app->assets, alpha);
     if (app->hitboxes)
         draw_hitboxes(p, app->lvl, alpha);
     EndMode2D();

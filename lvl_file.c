@@ -15,13 +15,14 @@
 **   en version 3, puis : fond r g b | longueur u8 | nom de la musique
 **   (le CRC32 couvre alors aussi cette fin)
 **   en version 4, puis : debut de la musique (ms) u32 | vitesse u8 | mode u8
+**   version 5 : 8 octets par objet, octet final = bits miroir X et Y
 **   version 1 (encore lue) : colonne u16 | ligne u8 | type u8
 **   octet type : 6 bits de type, puis 2 bits de rotation (poids forts)
 */
-#define VERSION 4
+#define VERSION 5
 #define START 6     // v4 : debut musique en ms u32, vitesse u8, mode u8
 #define META 4      // r, g, b, longueur du nom
-#define OBJ_SIZE 7
+#define OBJ_SIZE 8 // v5 : un octet supplementaire pour les miroirs
 #define HEADER 14
 #define MAX_OBJS 100000
 
@@ -70,7 +71,7 @@ t_lvl *load_lvl(const char *path)
         || (version = get(head + 4, 2)) < 1 || version > VERSION
         || (count = get(head + 6, 4)) > MAX_OBJS)
         goto end;
-    size = version == 1 ? 4 : OBJ_SIZE;
+    size = version == 1 ? 4 : version < 5 ? 7 : OBJ_SIZE;
     len = (size_t)count * size;
     data = malloc(len + META + MUSIC_NAME + START);
     if (!data)
@@ -109,11 +110,11 @@ t_lvl *load_lvl(const char *path)
         const uint8_t *in = data + i * size;
         double col = version == 1 ? get(in, 2) : get(in, 4) / 10.0;
         double row = version == 1 ? in[2] : get(in + 4, 2) / 10.0;
-        uint8_t byte = in[size - 1];
+        uint8_t byte = in[version == 1 ? 3 : 6];
         t_type type = (byte & 0x3F) < OBJ_COUNT ? (byte & 0x3F) : OBJ_BLOCK1;
 
         add_obj(create_obj(col * b, GROUND_Y - (row + 1) * b, b,
-                type, byte >> 6), lvl);
+                type, (byte >> 6) | (version >= 5 ? in[7] & 12 : 0)), lvl);
     }
 end:
     free(data);
@@ -144,7 +145,8 @@ int save_lvl(const t_lvl *lvl, const char *path)
 
         put(out, (uint32_t)lround(o->x / b * 10), 4);
         put(out + 4, (uint32_t)lround(((GROUND_Y - o->y) / b - 1) * 10), 2);
-        out[6] = o->type | (o->rot << 6);
+        out[6] = o->type | ((o->rot & OBJ_ROT_MASK) << 6);
+        out[7] = o->rot & (OBJ_FLIP_X | OBJ_FLIP_Y);
     }
     data[len] = lvl->bg.r;
     data[len + 1] = lvl->bg.g;

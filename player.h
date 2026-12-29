@@ -50,6 +50,7 @@ typedef struct s_player
     double angle;
     double prev_angle;
     double prev_x;
+    double slope; // dy/dx pendant le contact
     int    on_ground;
     int    dead;
     int    grav;        // 1 : normale, -1 : inversee

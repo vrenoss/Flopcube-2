@@ -1,0 +1,19 @@
+Flop Cube • Orbes et particules
+
+Dans l’éditeur, choisis Orbs & pads. La touche 5 sélectionne la verte et
+la touche 6 la noire. En jeu, appuie sur la touche de saut au contact.
+Chaque orbe ne sert qu’une fois par essai et demande un nouvel appui.
+
+Verte : inverse la gravité puis fait sauter dans le sens opposé à la
+nouvelle gravité. En wave, elle inverse la direction via la gravité.
+Noire : propulse dans le sens de la gravité actuelle. La wave l’ignore.
+Les effets visuels sont calculés dans effects.c et ne changent pas les hitbox.
+
+Version complète Linux x86-64 : lancer ./app dans le dossier extrait.
+Compilation avec raylib 5.5 : make -B
+Tests avec raylib installé : make test
+
+Cette version utilise les ressources de pour chat gpt.zip, les sources V2
+avec les variantes de pentes et la dernière version de collision.c partagée.
+Les niveaux créés uniquement sur ton PC ne sont pas inclus. Garde tes
+dossiers lvl et save si tu installes le jeu dans un autre dossier.

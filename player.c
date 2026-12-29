@@ -15,6 +15,7 @@ t_player *create_player(double x, double y, double size)
     player->prev_y = y;
     player->jump_force = JUMP_FORCE;
     player->size = size;
+    player->slope = 0;
     player->angle = 0;
     player->prev_angle = 0;
     player->on_ground = 0;
@@ -142,6 +143,7 @@ double jump_speed(const t_player *p)
 void    player_boost(t_player *p, double ratio)
 {
     p->vy = -p->grav * jump_speed(p) * ratio;
+    p->slope = 0;
     p->on_ground = 0;
 }
 
@@ -150,6 +152,7 @@ void    player_flip(t_player *p, double ratio)
 {
     p->grav = -p->grav;
     p->vy = p->grav * jump_speed(p) * ratio;
+    p->slope = 0;
     p->on_ground = 0;
 }
 
@@ -160,6 +163,7 @@ void    set_gravity(t_player *p, int grav)
         return ;
     p->grav = grav;
     p->vy /= 2;
+    p->slope = 0;
     p->on_ground = 0;
 }
 
@@ -177,7 +181,11 @@ void    player_jump(t_player *player)
     if (!player->on_ground)
         return ;
     if (player->mode == MODE_CUBE)
-        player_boost(player, 1.0);
+    {
+        double uphill = fmax(0, -player->grav * player->slope);
+        player_boost(player, hypot(1, uphill * screen_pos_x(player->speed)
+            / (60 * jump_speed(player))));
+    }
     else if (player->mode == MODE_BALL && player->buffer)
         player_flip(player, BALL_FLIP_RATIO);
     else
@@ -198,6 +206,7 @@ void    reset_player(t_player *player)
     player->prev_x = player->x;
     player->prev_y = player->y;
     player->vy = 0;
+    player->slope = 0;
     player->angle = 0;
     player->prev_angle = 0;
     player->dead = 0;

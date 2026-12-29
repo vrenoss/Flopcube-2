@@ -1,0 +1,457 @@
+diff --git a/Makefile b/Makefile
+index ef27580..b76cde6 100644
+--- a/Makefile
++++ b/Makefile
+@@ -15,6 +15,9 @@ clean:
+ 
+ .PHONY: test
+ test:
+-	$(CC) $(CFLAGS) -I. tests/slopes.c assets.c collision.c lvl.c lvl_file.c modes.c obj.c player.c screen.c slope.c -o tests/slopes $(LDLIBS)
++	$(CC) $(CFLAGS) -I. tests/slopes.c effects.c assets.c collision.c lvl.c lvl_file.c modes.c obj.c player.c screen.c slope.c -o tests/slopes $(LDLIBS)
+ 	./tests/slopes
+ 	rm -f tests/slopes
++	$(CC) $(CFLAGS) -I. tests/orbs.c effects.c assets.c collision.c lvl.c lvl_file.c modes.c obj.c player.c screen.c slope.c -o tests/orbs $(LDLIBS)
++	./tests/orbs
++	rm -f tests/orbs
+diff --git a/ORBES.txt b/ORBES.txt
+new file mode 100644
+index 0000000..9f12ca2
+--- /dev/null
++++ b/ORBES.txt
+@@ -0,0 +1,19 @@
++Flop Cube • Orbes et particules
++
++Dans l’éditeur, choisis Orbs & pads. La touche 5 sélectionne la verte et
++la touche 6 la noire. En jeu, appuie sur la touche de saut au contact.
++Chaque orbe ne sert qu’une fois par essai et demande un nouvel appui.
++
++Verte : inverse la gravité puis fait sauter dans le sens opposé à la
++nouvelle gravité. En wave, elle inverse la direction via la gravité.
++Noire : propulse dans le sens de la gravité actuelle. La wave l’ignore.
++Les effets visuels sont calculés dans effects.c et ne changent pas les hitbox.
++
++Version complète Linux x86-64 : lancer ./app dans le dossier extrait.
++Compilation avec raylib 5.5 : make -B
++Tests avec raylib installé : make test
++
++Cette version utilise les ressources de pour chat gpt.zip, les sources V2
++avec les variantes de pentes et la dernière version de collision.c partagée.
++Les niveaux créés uniquement sur ton PC ne sont pas inclus. Garde tes
++dossiers lvl et save si tu installes le jeu dans un autre dossier.
+diff --git a/collision.c b/collision.c
+index 1de8d51..3701d4b 100644
+--- a/collision.c
++++ b/collision.c
+@@ -1,3 +1,4 @@
++#include "effects.h"
+ #include <math.h>
+ #include "slope.h"
+ #include "collision.h"
+@@ -37,7 +38,15 @@ static void use_pad_or_orb(t_player *p, t_kind kind)
+     // l'ufo a les memes valeurs que le ship
+     int ship = p->mode == MODE_SHIP || p->mode == MODE_UFO;
+ 
+-    if (kind == KIND_PAD_YELLOW)
++    if (kind == KIND_ORB_GREEN)
++    {
++        p->grav = -p->grav;
++        player_boost(p, ball ? BALL_ORB_YELLOW
++            : ship ? SHIP_BOOST_RATIO : ORB_YELLOW_RATIO);
++    }
++    else if (kind == KIND_ORB_BLACK)
++        player_boost(p, -1.35);
++    else if (kind == KIND_PAD_YELLOW)
+         player_boost(p, ball ? BALL_PAD_YELLOW
+             : ship ? SHIP_BOOST_RATIO : PAD_YELLOW_RATIO);
+     else if (kind == KIND_ORB_YELLOW)
+@@ -52,7 +61,8 @@ static void use_pad_or_orb(t_player *p, t_kind kind)
+ static void trigger(t_player *p, t_obj *o, Rectangle box)
+ {
+     t_kind kind = obj_def(o->type)->kind;
+-    int orb = kind == KIND_ORB_YELLOW || kind == KIND_ORB_BLUE;
++    int orb = kind == KIND_ORB_YELLOW || kind == KIND_ORB_BLUE
++        || kind == KIND_ORB_GREEN || kind == KIND_ORB_BLACK;
+ 
+     if (kind == KIND_STARTPOS)
+         return ;
+@@ -61,15 +71,18 @@ static void trigger(t_player *p, t_obj *o, Rectangle box)
+         return ;
+     // la wave ignore les pads et orbs jaunes
+     if (p->mode == MODE_WAVE
+-        && (kind == KIND_PAD_YELLOW || kind == KIND_ORB_YELLOW))
++        && (kind == KIND_PAD_YELLOW || kind == KIND_ORB_YELLOW
++            || kind == KIND_ORB_BLACK))
+         return ;
+     o->used = 1;
++    if (orb || kind == KIND_PAD_YELLOW || kind == KIND_PAD_BLUE)
++        fx_trigger(kind, box, p->size);
+     if (orb)
+         p->buffer = 0;
+     if (kind >= KIND_SPEED_1 && kind <= KIND_SPEED_3)
+         p->speed = kind == KIND_SPEED_1 ? SPEED_1
+             : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
+-    else if (kind >= KIND_PORTAL_CUBE)
++    else if (kind >= KIND_PORTAL_CUBE && kind <= KIND_PORTAL_UFO)
+         set_mode(p, MODE_CUBE + (kind - KIND_PORTAL_CUBE),
+             box.y + box.height / 2);
+     else if (kind == KIND_PORTAL_INVERT || kind == KIND_PORTAL_NORMAL)
+diff --git a/editor_ui.c b/editor_ui.c
+index 526d58c..8f0c891 100644
+--- a/editor_ui.c
++++ b/editor_ui.c
+@@ -35,8 +35,8 @@ static const t_cat g_cats[] = {
+         OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_SLAB}},
+     {"Slopes", 4, {OBJ_SLOPE, OBJ_SLOPE_2, OBJ_SLOPE_LONG, OBJ_SLOPE_LONG_2}},
+     {"Spikes", 1, {OBJ_SPIKE}},
+-    {"Orbs & pads", 4, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
+-        OBJ_PAD_BLUE}},
++    {"Orbs & pads", 6, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
++        OBJ_PAD_BLUE, OBJ_ORB_GREEN, OBJ_ORB_BLACK}},
+     {"Portals", 7, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
+         OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO, OBJ_PORTAL_INVERT,
+         OBJ_PORTAL_NORMAL}},
+diff --git a/effects.c b/effects.c
+new file mode 100644
+index 0000000..f785c85
+--- /dev/null
++++ b/effects.c
+@@ -0,0 +1,153 @@
++#include "effects.h"
++#include <math.h>
++
++#define CAP 384
++#define LIME_ORB (Color){71,246,128,255}
++#define INK (Color){12,11,26,255}
++#define VIOLET_EDGE (Color){191,165,255,255}
++
++typedef struct {
++    Vector2 pos, vel;
++    float age, life, size, gravity;
++    Color tint;
++    int ring;
++} Spark;
++
++static Spark pool[CAP];
++static int count, ticks;
++static unsigned seed;
++
++static float random_unit(void)
++{
++    seed = seed * 1664525u + 1013904223u;
++    return (seed >> 8) / 16777216.0f;
++}
++
++void fx_reset(void)
++{
++    count = ticks = 0;
++    seed = 41;
++}
++
++static void emit(Vector2 pos, Vector2 vel, float size, Color tint,
++    float life, float gravity, int ring)
++{
++    if (count < CAP)
++        pool[count++] = (Spark){pos,vel,0,life,size,gravity,tint,ring};
++}
++
++void fx_tick(void)
++{
++    const float dt = 1.0f / PHYSICS_HZ;
++    ticks = (ticks + 1) % PHYSICS_HZ;
++    for (int i = count - 1; i >= 0; --i)
++    {
++        Spark *s = &pool[i];
++        s->age += dt;
++        if (s->age >= s->life)
++        {
++            *s = pool[--count];
++            continue;
++        }
++        s->vel.y += s->gravity * dt;
++        s->pos.x += s->vel.x * dt;
++        s->pos.y += s->vel.y * dt;
++    }
++}
++
++static void burst(Vector2 c, float b, Color color, int n)
++{
++    emit(c, (Vector2){0}, b, color, 0.26f, 0, 1);
++    for (int i = 0; i < n; i++)
++    {
++        float a = 2*PI*(i + random_unit())/n;
++        float v = b*(2 + random_unit()*5);
++        emit(c, (Vector2){v*cosf(a),v*sinf(a)}, b*(0.04f+0.09f*random_unit()),
++            i%4 ? color : WHITE, 0.18f+0.24f*random_unit(), 0, 0);
++    }
++}
++
++void fx_trigger(t_kind kind, Rectangle box, float b)
++{
++    Color tint = SKYBLUE;
++    if (kind == KIND_ORB_GREEN) tint = LIME_ORB;
++    else if (kind == KIND_ORB_BLACK) tint = VIOLET_EDGE;
++    else if (kind == KIND_ORB_YELLOW || kind == KIND_PAD_YELLOW) tint = GOLD;
++    Vector2 center = {box.x + box.width/2, box.y + box.height/2};
++    burst(center, b, tint, 18);
++}
++
++void fx_player(const t_player *p, int was_grounded)
++{
++    float b = p->size;
++    Vector2 at = {p->x + b/2, p->y + b/2};
++    if (p->dead)
++    {
++        burst(at, b*1.35f, GOLD, 42);
++        return;
++    }
++    int ground = p->on_ground && (p->mode == MODE_CUBE || p->mode == MODE_BALL);
++    if (ground)
++        at.y += p->grav*b*0.46f;
++    if (ground && !was_grounded)
++        for (int i=0; i<8; i++)
++            emit(at, (Vector2){(random_unit()-0.5f)*6*b,-p->grav*b*(1+random_unit()*2)},
++                b*0.085f, WHITE, 0.2f, p->grav*b*15, 0);
++    if (ticks % (ground ? 24 : 12)) return;
++    at.x -= b*(p->mode == MODE_WAVE ? 0.12f : 0.40f);
++    Color color = p->mode == MODE_SHIP ? ORANGE :
++        p->mode == MODE_WAVE ? SKYBLUE : ground ? WHITE : GOLD;
++    float vy = ground ? -p->grav*random_unit()*2 : (random_unit()-0.5f)*2;
++    emit(at, (Vector2){-b*(1+random_unit()*2),b*vy}, b*(0.045f+random_unit()*0.06f),
++        color, 0.10f+random_unit()*0.10f, 0, 0);
++}
++
++void fx_draw(void)
++{
++    for (int i=0; i<count; i++)
++    {
++        Spark s = pool[i];
++        float f = 1-s.age/s.life;
++        float size = s.size * (0.25f+0.75f*f);
++        if (s.ring)
++        {
++            float r=s.size*(1.15f-0.8f*f);
++            DrawRing(s.pos, r, r+size*0.055f, 0, 360, 48, Fade(s.tint,f));
++        }
++        else
++            DrawRectanglePro((Rectangle){s.pos.x,s.pos.y,size,size},
++                (Vector2){size/2,size/2}, s.age*240+i*17, Fade(s.tint,f*0.87f));
++    }
++}
++
++// Le motif central distingue les deux orbes meme sans couleur.
++void draw_special_orb(t_kind kind, Rectangle box, float alpha, int rot)
++{
++    int green = kind == KIND_ORB_GREEN;
++    Vector2 c = {box.x+box.width/2, box.y+box.height/2};
++    float b = box.width;
++    Color edge = green ? LIME_ORB : VIOLET_EDGE;
++    Color mark = Fade(green ? INK : WHITE,alpha);
++    DrawCircleV(c,b*0.47f,Fade(edge,alpha*0.16f));
++    DrawRing(c,0.418f*b,0.443f*b,0,360,48,Fade(edge,alpha));
++    DrawCircleV(c,b*0.355f,Fade(WHITE,alpha));
++    DrawCircleV(c,b*0.323f,Fade(green ? LIME_ORB : INK,alpha));
++    for (int i=0; i<2; ++i)
++    {
++        Vector2 v[3];
++        for (int j=0; j<3; ++j)
++        {
++            float x=(j-1)*0.15f, y=(i ? 0.055f : -0.115f)+(j==1 ? 0.11f : 0);
++            if (green && !i) y=-y-0.18f;
++            for (int k=0;k<(rot & OBJ_ROT_MASK);k++)
++            {
++                float old=x;
++                x=-y;
++                y=old;
++            }
++            v[j]=(Vector2){c.x+b*x*(rot&OBJ_FLIP_X?-1:1),c.y+b*y*(rot&OBJ_FLIP_Y?-1:1)};
++        }
++        DrawLineEx(v[0],v[1],b*0.056f,mark);
++        DrawLineEx(v[1],v[2],b*0.056f,mark);
++    }
++}
+diff --git a/effects.h b/effects.h
+new file mode 100644
+index 0000000..db0236e
+--- /dev/null
++++ b/effects.h
+@@ -0,0 +1,12 @@
++#ifndef EFFECTS_H
++#define EFFECTS_H
++#include "player.h"
++#include "obj.h"
++
++void fx_reset(void);
++void fx_tick(void);
++void fx_trigger(t_kind kind, Rectangle box, float size);
++void fx_player(const t_player *p, int was_grounded);
++void fx_draw(void);
++void draw_special_orb(t_kind kind, Rectangle box, float alpha, int rot);
++#endif
+diff --git a/game.c b/game.c
+index 4d86182..420aeaf 100644
+--- a/game.c
++++ b/game.c
+@@ -1,3 +1,4 @@
++#include "effects.h"
+ #include "app.h"
+ 
+ #define PHYSICS_DT (1.0 / PHYSICS_HZ)
+@@ -42,6 +43,7 @@ static void spawn(t_app *app)
+ {
+     t_obj *start = find_startpos(app->lvl);
+ 
++    fx_reset();
+     reset_player(app->player);
+     reset_objs(app->lvl);
+     reset_camera(app);
+@@ -154,6 +156,7 @@ static void respawn(t_app *app)
+     }
+     t_checkpoint *cp = &app->cps[app->nb_cps - 1];
+ 
++    fx_reset();
+     *app->player = cp->player;
+     app->player->held = 0;
+     app->player->buffer = 0;
+@@ -169,6 +172,8 @@ static void physics_step(t_app *app)
+ {
+     t_player *p = app->player;
+ 
++    int was_grounded = p->on_ground;
++    fx_tick();
+     if (p->dead)
+     {
+         p->prev_x = p->x;
+@@ -183,6 +188,7 @@ static void physics_step(t_app *app)
+     update_physics(p);
+     read_jump(p);
+     check_collisions(p, app->lvl);
++    fx_player(p, was_grounded);
+     if (p->dead)
+     {
+         // la musique se coupe a la mort et reprend au bon endroit
+@@ -327,7 +333,9 @@ void play_screen(t_app *app)
+     draw_bounds(app, player_x);
+     draw_objs(app->lvl, &app->assets, 0);
+     draw_checkpoints(app);
+-    draw_player(p, &app->assets, alpha);
++    fx_draw();
++    if (!p->dead)
++        draw_player(p, &app->assets, alpha);
+     if (app->hitboxes)
+         draw_hitboxes(p, app->lvl, alpha);
+     EndMode2D();
+diff --git a/obj.c b/obj.c
+index 2bd23b3..37296ba 100644
+--- a/obj.c
++++ b/obj.c
+@@ -1,3 +1,4 @@
++#include "effects.h"
+ #include "slope.h"
+ #include "obj.h"
+ #include <stdlib.h>
+@@ -25,6 +26,10 @@ static const t_def g_defs[OBJ_COUNT] = {
+         {0.08, 0.87, 0.84, 0.13}, TEX_PAD_BLUE, KIND_PAD_BLUE},
+     [OBJ_ORB_YELLOW] = {"yellow orb", 0, {0, 0, 1, 1},
+         {-0.1, -0.1, 1.2, 1.2}, TEX_ORB_YELLOW, KIND_ORB_YELLOW},
++    [OBJ_ORB_GREEN] = {"Green orb", 0, {0,0,1,1},
++        {-0.1,-0.1,1.2,1.2}, TEX_ORB_YELLOW, KIND_ORB_GREEN},
++    [OBJ_ORB_BLACK] = {"Black orb", 0, {0,0,1,1},
++        {-0.1,-0.1,1.2,1.2}, TEX_ORB_BLUE, KIND_ORB_BLACK},
+     [OBJ_ORB_BLUE] = {"blue orb", 0, {0, 0, 1, 1},
+         {-0.1, -0.1, 1.2, 1.2}, TEX_ORB_BLUE, KIND_ORB_BLUE},
+     [OBJ_PORTAL_INVERT] = {"gravity portal", 0, {0, -1, 1, 2},
+@@ -96,6 +101,11 @@ void draw_obj_alpha(t_type type, int rot, double x, double y, double size,
+     double h = d->img.height * size;
+     Rectangle dst = {r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h};
+ 
++    if (d->kind == KIND_ORB_GREEN || d->kind == KIND_ORB_BLACK)
++    {
++        draw_special_orb(d->kind, r, alpha, rot);
++        return;
++    }
+     if (d->kind == KIND_SLOPE && !assets->objs[d->tex].id)
+     {
+         draw_slope(slope_shape(r, type, rot), alpha, 0);
+diff --git a/obj.h b/obj.h
+index 8370f96..f6bd763 100644
+--- a/obj.h
++++ b/obj.h
+@@ -35,6 +35,7 @@ typedef enum e_type
+     OBJ_SPEED_3,
+     OBJ_SLOPE, OBJ_SLOPE_LONG, OBJ_SLOPE_MIRROR,
+     OBJ_SLOPE_2, OBJ_SLOPE_LONG_2,
++    OBJ_ORB_GREEN, OBJ_ORB_BLACK,
+     OBJ_COUNT
+ } t_type;
+ 
+@@ -43,7 +44,8 @@ typedef enum e_kind
+     KIND_SOLID, KIND_PAD_YELLOW, KIND_PAD_BLUE, KIND_ORB_YELLOW,
+     KIND_ORB_BLUE, KIND_PORTAL_INVERT, KIND_PORTAL_NORMAL,
+     KIND_PORTAL_CUBE, KIND_PORTAL_SHIP, KIND_PORTAL_BALL, KIND_PORTAL_WAVE,
+-    KIND_PORTAL_UFO, KIND_STARTPOS, KIND_SPEED_1, KIND_SPEED_2, KIND_SPEED_3, KIND_SLOPE
++    KIND_PORTAL_UFO, KIND_STARTPOS, KIND_SPEED_1, KIND_SPEED_2, KIND_SPEED_3, KIND_SLOPE,
++    KIND_ORB_GREEN, KIND_ORB_BLACK
+ } t_kind;
+ 
+ typedef struct s_obj
+diff --git a/tests/orbs.c b/tests/orbs.c
+new file mode 100644
+index 0000000..4f682c8
+--- /dev/null
++++ b/tests/orbs.c
+@@ -0,0 +1,55 @@
++#include "collision.h"
++#include "effects.h"
++#include <assert.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++int main(void)
++{
++    const double b = screen_pos_x(100);
++    t_lvl *l = create_lvl("orbs");
++    add_obj(create_obj(6*b, GROUND_Y-4*b, b, OBJ_ORB_GREEN, 0), l);
++    add_obj(create_obj(9*b, GROUND_Y-4*b, b, OBJ_ORB_BLACK, 0), l);
++    assert(save_lvl(l,"tests/orbs.lvl"));
++    free_lvl(l);
++    l = load_lvl("tests/orbs.lvl");
++    assert(l && l->nb_obj == 2 && l->objs[0]->type == OBJ_ORB_GREEN
++        && l->objs[1]->type == OBJ_ORB_BLACK);
++    remove("tests/orbs.lvl");
++    for (int i=0; i<2; ++i)
++    for (int g=-1; g<=1; g+=2)
++    for (int m=0; m<=MODE_UFO; ++m)
++    {
++        t_obj *o = l->objs[i];
++        o->used = 0;
++        t_player *p = create_player(o->x,o->y,b);
++        p->grav = g;
++        p->mode = (t_mode)m;
++        check_collisions(p,l);
++        assert(!o->used && p->grav == g && p->vy == 0);
++        p->buffer = 1;
++        check_collisions(p,l);
++        assert(!p->dead && p->mode == (t_mode)m);
++        if (m == MODE_WAVE && i)
++            assert(!o->used && p->grav == g && p->vy == 0);
++        else
++        {
++            assert(o->used && !p->buffer && p->grav == (i ? g : -g));
++            assert(p->vy * g > 0);
++            p->vy = 0;
++            p->buffer = 1;
++            check_collisions(p,l);
++            assert(p->buffer && p->vy == 0 && p->grav == (i ? g : -g));
++        }
++        free(p);
++    }
++    free_lvl(l);
++    fx_reset();
++    for (int i=0; i<2000; ++i)
++    {
++        if (i<100) fx_trigger(KIND_ORB_GREEN,(Rectangle){0,0,80,80},b);
++        fx_tick();
++    }
++    fx_reset();
++    puts("20 orb cases, saves and particle stress OK");
++}

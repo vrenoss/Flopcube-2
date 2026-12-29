@@ -37,6 +37,7 @@ void set_mode(t_player *p, t_mode mode, double center_y)
         p->prev_angle = 0;
         p->trail_len = 0;
     }
+    p->slope = 0;
     p->mode = mode;
     p->on_ground = 0;
     mode_band(mode, center_y, p->size, &p->floor_y, &p->ceil_y);
@@ -160,7 +161,7 @@ void update_rotation(t_player *p)
     }
     if (p->mode == MODE_SHIP || p->mode == MODE_WAVE)
     {
-        double goal = atan2(p->vy, vx) * 180 / 3.14159265358979;
+        double goal = atan2(p->slope ? p->slope * vx : p->vy, vx) * 180 / 3.14159265358979;
 
         p->angle += (goal - p->angle) * (p->mode == MODE_WAVE ? 0.5 : 0.08);
         return ;
@@ -170,7 +171,13 @@ void update_rotation(t_player *p)
         p->angle += p->grav * ROTATION_SPEED * STEP;
         return ;
     }
-    double diff = round(p->angle / 90.0) * 90.0 - p->angle;
+    double tilt = atan(p->slope) * 180 / 3.14159265358979;
+    double diff = round((p->angle - tilt) / 90.0) * 90.0 + tilt - p->angle;
+    if (p->slope)
+    {
+        p->angle += diff;
+        return ;
+    }
 
     if (diff > SNAP_SPEED * STEP)
         diff = SNAP_SPEED * STEP;

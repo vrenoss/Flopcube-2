@@ -1,8 +1,11 @@
+#include "community.h"
 #include "app.h"
 
 static void draw_screen(t_app *app)
 {
-    if (app->screen == MENU)
+    if (app->screen == COMMUNITY)
+        community_screen(app);
+    else if (app->screen == MENU)
         menu_screen(app);
     else if (app->screen == SELECT)
         select_screen(app);
@@ -79,6 +82,7 @@ int main(void)
             (Vector2){0, 0}, 0.0f, WHITE);
         EndDrawing();
     }
+    community_close();
     clear_checkpoints(&app);
     free_lvl(app.lvl);
     free(app.player);

@@ -33,6 +33,9 @@ typedef enum e_type
     OBJ_SPEED_1,
     OBJ_SPEED_2,
     OBJ_SPEED_3,
+    OBJ_SLOPE, OBJ_SLOPE_LONG, OBJ_SLOPE_MIRROR,
+    OBJ_SLOPE_2, OBJ_SLOPE_LONG_2,
+    OBJ_ORB_GREEN, OBJ_ORB_BLACK,
     OBJ_COUNT
 } t_type;
 
@@ -41,7 +44,8 @@ typedef enum e_kind
     KIND_SOLID, KIND_PAD_YELLOW, KIND_PAD_BLUE, KIND_ORB_YELLOW,
     KIND_ORB_BLUE, KIND_PORTAL_INVERT, KIND_PORTAL_NORMAL,
     KIND_PORTAL_CUBE, KIND_PORTAL_SHIP, KIND_PORTAL_BALL, KIND_PORTAL_WAVE,
-    KIND_PORTAL_UFO, KIND_STARTPOS, KIND_SPEED_1, KIND_SPEED_2, KIND_SPEED_3
+    KIND_PORTAL_UFO, KIND_STARTPOS, KIND_SPEED_1, KIND_SPEED_2, KIND_SPEED_3, KIND_SLOPE,
+    KIND_ORB_GREEN, KIND_ORB_BLACK
 } t_kind;
 
 typedef struct s_obj
@@ -66,6 +70,14 @@ typedef struct s_def
     t_kind kind;
 } t_def;
 
+// Orientation: rotation (bits 0-1), miroirs dans les axes de l'ecran.
+#define OBJ_ROT_MASK 3
+#define OBJ_FLIP_X 4
+#define OBJ_FLIP_Y 8
+int obj_rotate(int orientation, int turn);
+Rectangle obj_hit_rect(t_type type, double x, double y, double size, int orientation);
+void draw_obj_alpha(t_type type, int orientation, double x, double y,
+    double size, t_assets *assets, float alpha);
 const t_def *obj_def(t_type type);
 Rectangle   obj_rect(double x, double y, double size, Rectangle part, int rot);
 void        draw_obj(t_type type, int rot, double x, double y, double size,

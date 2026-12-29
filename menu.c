@@ -1,3 +1,4 @@
+#include "community.h"
 #include "editor_ui.h"
 #include <stdio.h>
 #include <string.h>
@@ -78,6 +79,8 @@ void menu_screen(t_app *app)
         app->message = "";
         app->screen = NAMING;
     }
+    if (gd_button((Rectangle){490, 610, 300, 66}, "Community", 36, 0))
+        community_open(app);
     if (button(app, BTN_QUIT,
         (Rectangle){490, 520, 300, 70}, "QUIT"))
         app->screen = QUIT;

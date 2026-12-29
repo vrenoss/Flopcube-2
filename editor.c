@@ -1,3 +1,4 @@
+#include "slope.h"
 #include "editor_ui.h"
 #include <math.h>
 
@@ -89,6 +90,14 @@ static void move_selection(t_lvl *lvl, double dx, double dy)
 }
 
 // Maj + clic : ajoute ou retire un objet. Maj + glisser : zone
+static int object_hit(t_obj *o, Rectangle area)
+{
+    Rectangle r = object_bounds(o);
+    if (obj_def(o->type)->kind == KIND_SLOPE)
+        return slope_intersects(slope_shape(r, o->type, o->rot), area);
+    return CheckCollisionRecs(area, r);
+}
+
 static void select_objs(t_app *app)
 {
     Vector2 end = mouse_world(app);
@@ -103,11 +112,11 @@ static void select_objs(t_app *app)
     for (size_t i = 0; i < app->lvl->nb_obj; i++)
     {
         t_obj *o = app->lvl->objs[i];
-        Rectangle box = object_bounds(o);
+        Rectangle point = {end.x, end.y, 0.01f, 0.01f};
 
-        if (click && CheckCollisionPointRec(end, box))
+        if (click && object_hit(o, point))
             o->selected = !o->selected;
-        else if (!click && CheckCollisionRecs(r, box))
+        else if (!click && object_hit(o, r))
             o->selected = 1;
     }
     app->selecting = 0;
@@ -184,7 +193,7 @@ static void erase(t_app *app, Vector2 mouse, double x, double y)
         t_obj *o = lvl->objs[i];
 
         // l'objet sous la souris, meme decale
-        if (!CheckCollisionPointRec(mouse, (Rectangle){o->x, o->y, o->w, o->h}))
+        if (!object_hit(o, (Rectangle){mouse.x, mouse.y, 0.01f, 0.01f}))
             continue ;
         free(o);
         // on garde l'ordre : il donne l'ordre d'affichage
@@ -277,7 +286,7 @@ static void draw_level(t_app *app)
         t_obj *o = app->lvl->objs[i];
 
         if (o->type == OBJ_STARTPOS)
-            draw_obj(o->type, 0, o->x, o->y, o->w, &app->assets);
+            draw_obj(o->type, o->rot, o->x, o->y, o->w, &app->assets);
     }
     if (app->hitboxes)
         draw_obj_hitboxes(app->lvl, 0);
@@ -310,17 +319,11 @@ static void ghost(t_app *app)
     double y = GROUND_Y - (floor((GROUND_Y - m.y) / b) + 1) * b;
     const t_def *d = obj_def(app->tool);
     Rectangle r = obj_rect(x, y, b, d->img, app->rot);
-    Texture2D tex = app->assets.objs[d->tex];
-    double w = d->img.width * b;
-    double h = d->img.height * b;
 
     if (!mouse_on_grid() || app->selecting || x < 0 || y >= GROUND_Y)
         return ;
-    if (tex.id)
-        DrawTexturePro(tex, (Rectangle){0, 0, tex.width, tex.height},
-            (Rectangle){r.x + r.width / 2, r.y + r.height / 2, w, h},
-            (Vector2){w / 2, h / 2}, app->rot * 90, Fade(WHITE, 0.45f));
-    DrawRectangleLinesEx((Rectangle){x, y, b, b}, 2, Fade(YELLOW_UI, 0.8f));
+    draw_obj_alpha(app->tool, app->rot, x, y, b, &app->assets, 0.45f);
+    DrawRectangleLinesEx(r, 2, Fade(YELLOW_UI, 0.8f));
 }
 
 int editor_unsaved(t_app *app)
@@ -522,9 +525,24 @@ void editor_screen(t_app *app)
 
         for (size_t i = 0; i < app->lvl->nb_obj; i++)
             if (app->lvl->objs[i]->selected)
-                app->lvl->objs[i]->rot = (app->lvl->objs[i]->rot + turn) % 4;
+                app->lvl->objs[i]->rot = obj_rotate(app->lvl->objs[i]->rot, turn);
         if (!selected)
-            app->rot = (app->rot + turn) % 4;
+            app->rot = obj_rotate(app->rot, turn);
+    }
+    int mirror = 0;
+    if (IsKeyPressed(KEY_F) || gd_button((Rectangle){790, GROUND_Y + 54, 142, 40},
+            "Flip X (F)", 20, !selected && (app->rot & OBJ_FLIP_X)))
+        mirror ^= OBJ_FLIP_X;
+    if (IsKeyPressed(KEY_G) || gd_button((Rectangle){940, GROUND_Y + 54, 142, 40},
+            "Flip Y (G)", 20, !selected && (app->rot & OBJ_FLIP_Y)))
+        mirror ^= OBJ_FLIP_Y;
+    if (mirror)
+    {
+        for (size_t i = 0; i < app->lvl->nb_obj; i++)
+            if (app->lvl->objs[i]->selected)
+                app->lvl->objs[i]->rot ^= mirror;
+        if (!selected)
+            app->rot ^= mirror;
     }
     if (action_pressed(ACT_DELETE))
         delete_selection(app->lvl);

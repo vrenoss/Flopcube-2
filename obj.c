@@ -1,8 +1,15 @@
+#include "effects.h"
+#include "slope.h"
 #include "obj.h"
 #include <stdlib.h>
 
 // img et hit : x, y, largeur, hauteur en fraction d'une case
 static const t_def g_defs[OBJ_COUNT] = {
+    [OBJ_SLOPE] = {"Slope 1x1", 0, {0,0,1,1}, {0,0,1,1}, TEX_SLOPE_1, KIND_SLOPE},
+    [OBJ_SLOPE_LONG] = {"Slope 2x1", 0, {0,0,2,1}, {0,0,2,1}, TEX_SLOPE_LONG_1, KIND_SLOPE},
+    [OBJ_SLOPE_MIRROR] = {"Slope 2x1 mirror", 0, {0,0,2,1}, {0,0,2,1}, TEX_SLOPE_LONG_1, KIND_SLOPE},
+    [OBJ_SLOPE_2] = {"Slope 1x1 - 2", 0, {0,0,1,1}, {0,0,1,1}, TEX_SLOPE_2, KIND_SLOPE},
+    [OBJ_SLOPE_LONG_2] = {"Slope 2x1 - 2", 0, {0,0,2,1}, {0,0,2,1}, TEX_SLOPE_LONG_2, KIND_SLOPE},
     [OBJ_BLOCK1] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK1, KIND_SOLID},
     [OBJ_BLOCK2] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK2, KIND_SOLID},
     [OBJ_BLOCK3] = {"block", 0, {0, 0, 1, 1}, {0, 0, 1, 1}, TEX_BLOCK3, KIND_SOLID},
@@ -19,6 +26,10 @@ static const t_def g_defs[OBJ_COUNT] = {
         {0.08, 0.87, 0.84, 0.13}, TEX_PAD_BLUE, KIND_PAD_BLUE},
     [OBJ_ORB_YELLOW] = {"yellow orb", 0, {0, 0, 1, 1},
         {-0.1, -0.1, 1.2, 1.2}, TEX_ORB_YELLOW, KIND_ORB_YELLOW},
+    [OBJ_ORB_GREEN] = {"Green orb", 0, {0,0,1,1},
+        {-0.1,-0.1,1.2,1.2}, TEX_ORB_GREEN, KIND_ORB_GREEN},
+    [OBJ_ORB_BLACK] = {"Black orb", 0, {0,0,1,1},
+        {-0.1,-0.1,1.2,1.2}, TEX_ORB_BLACK, KIND_ORB_BLACK},
     [OBJ_ORB_BLUE] = {"blue orb", 0, {0, 0, 1, 1},
         {-0.1, -0.1, 1.2, 1.2}, TEX_ORB_BLUE, KIND_ORB_BLUE},
     [OBJ_PORTAL_INVERT] = {"gravity portal", 0, {0, -1, 1, 2},
@@ -53,15 +64,35 @@ const t_def *obj_def(t_type type)
 // place une partie (en fractions de case) dans la case, apres rotation
 Rectangle obj_rect(double x, double y, double size, Rectangle part, int rot)
 {
-    for (int i = 0; i < rot; i++)
+    for (int i = 0; i < (rot & OBJ_ROT_MASK); i++)
         part = (Rectangle){1 - part.y - part.height, part.x,
             part.height, part.width};
     return (Rectangle){x + part.x * size, y + part.y * size,
         part.width * size, part.height * size};
 }
 
-void draw_obj(t_type type, int rot, double x, double y, double size,
-    t_assets *assets)
+int obj_rotate(int orientation, int turn)
+{
+    int flags = orientation & (OBJ_FLIP_X | OBJ_FLIP_Y);
+    if (turn & 1)
+        flags = ((flags & OBJ_FLIP_X) << 1) | ((flags & OBJ_FLIP_Y) >> 1);
+    return flags | ((orientation + turn) & OBJ_ROT_MASK);
+}
+
+Rectangle obj_hit_rect(t_type type, double x, double y, double size, int rot)
+{
+    const t_def *d = obj_def(type);
+    Rectangle image = obj_rect(x, y, size, d->img, rot);
+    Rectangle hit = obj_rect(x, y, size, d->hit, rot);
+    if (rot & OBJ_FLIP_X)
+        hit.x = 2 * image.x + image.width - hit.x - hit.width;
+    if (rot & OBJ_FLIP_Y)
+        hit.y = 2 * image.y + image.height - hit.y - hit.height;
+    return hit;
+}
+
+void draw_obj_alpha(t_type type, int rot, double x, double y, double size,
+    t_assets *assets, float alpha)
 {
     const t_def *d = obj_def(type);
     Rectangle r = obj_rect(x, y, size, d->img, rot);
@@ -70,18 +101,47 @@ void draw_obj(t_type type, int rot, double x, double y, double size,
     double h = d->img.height * size;
     Rectangle dst = {r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h};
 
+    if ((d->kind == KIND_ORB_GREEN || d->kind == KIND_ORB_BLACK)
+        && !assets->objs[d->tex].id)
+    {
+        draw_special_orb(d->kind, r, alpha, rot);
+        return;
+    }
+    if (d->kind == KIND_SLOPE && !assets->objs[d->tex].id)
+    {
+        draw_slope(slope_shape(r, type, rot), alpha, 0);
+        return ;
+    }
     // sans portal_ufo.png : un anneau orange dessine par le code
     if (d->kind == KIND_PORTAL_UFO && !assets->objs[d->tex].id)
     {
         DrawEllipseLines(dst.x + w / 2, dst.y + h / 2, w * 0.4f, h * 0.48f,
-            ORANGE);
+            Fade(ORANGE, alpha));
         DrawEllipseLines(dst.x + w / 2, dst.y + h / 2, w * 0.32f, h * 0.44f,
-            ORANGE);
-        DrawCircle(dst.x + w / 2, dst.y + h / 2, w * 0.15f, ORANGE);
+            Fade(ORANGE, alpha));
+        DrawCircle(dst.x + w / 2, dst.y + h / 2, w * 0.15f, Fade(ORANGE, alpha));
         return ;
     }
-    draw_texture_rect(assets->objs[d->tex], dst,
-        rot * 90.0f, d->deadly ? RED : GREEN);
+    Texture2D tex = assets->objs[d->tex];
+    int angle = rot & OBJ_ROT_MASK;
+    int flip_x = rot & ((angle & 1) ? OBJ_FLIP_Y : OBJ_FLIP_X);
+    int flip_y = rot & ((angle & 1) ? OBJ_FLIP_X : OBJ_FLIP_Y);
+    if (type == OBJ_SLOPE_MIRROR)
+        flip_x = !flip_x;
+    Vector2 origin = {w / 2, h / 2};
+    dst.x += origin.x;
+    dst.y += origin.y;
+    if (tex.id)
+        DrawTexturePro(tex, (Rectangle){0, 0, tex.width * (flip_x ? -1 : 1),
+            tex.height * (flip_y ? -1 : 1)}, dst, origin, angle * 90.0f, Fade(WHITE, alpha));
+    else
+        DrawRectanglePro(dst, origin, angle * 90.0f, Fade(d->deadly ? RED : GREEN, alpha));
+}
+
+void draw_obj(t_type type, int rot, double x, double y, double size,
+    t_assets *assets)
+{
+    draw_obj_alpha(type, rot, x, y, size, assets, 1);
 }
 
 t_obj *create_obj(double x, double y, double size, t_type type, int rot)

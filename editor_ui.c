@@ -1,3 +1,4 @@
+#include "slope.h"
 #include "editor_ui.h"
 #include <math.h>
 
@@ -32,9 +33,10 @@ typedef struct s_cat
 static const t_cat g_cats[] = {
     {"Blocks", 9, {OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
         OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_SLAB}},
+    {"Slopes", 4, {OBJ_SLOPE, OBJ_SLOPE_2, OBJ_SLOPE_LONG, OBJ_SLOPE_LONG_2}},
     {"Spikes", 1, {OBJ_SPIKE}},
-    {"Orbs & pads", 4, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
-        OBJ_PAD_BLUE}},
+    {"Orbs & pads", 6, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
+        OBJ_PAD_BLUE, OBJ_ORB_GREEN, OBJ_ORB_BLACK}},
     {"Portals", 7, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
         OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO, OBJ_PORTAL_INVERT,
         OBJ_PORTAL_NORMAL}},
@@ -46,15 +48,10 @@ static const t_cat g_cats[] = {
 static void icon(t_app *app, t_type type, Rectangle s)
 {
     const t_def *d = obj_def(type);
-    Texture2D tex = app->assets.objs[d->tex];
-
-    if (d->img.height <= 1)
-        draw_obj(type, app->rot, s.x + 15, s.y + 17, 40, &app->assets);
-    else if (tex.id)
-        draw_texture_rect(tex, (Rectangle){s.x + 24, s.y + 8, 22, 58},
-            0, GREEN);
-    else
-        draw_obj(type, 0, s.x + 24, s.y + 43, 22, &app->assets);
+    double scale = 48 / fmax(d->img.width, d->img.height);
+    Rectangle r = obj_rect(0, 0, scale, d->img, app->rot);
+    draw_obj(type, app->rot, s.x + 35 - r.x - r.width / 2,
+        s.y + 38 - r.y - r.height / 2, scale, &app->assets);
 }
 
 // barre du bas : onglets de categories puis les objets
@@ -91,7 +88,7 @@ void palette(t_app *app)
         if (k < 9)
             text_draw(TextFormat("%d", k + 1), s.x + 8, s.y + 5, 14, RAYWHITE);
     }
-    text_draw(name, 790, GROUND_Y + 62, 28, BLACK);
+    text_draw(name, 1090, GROUND_Y + 66, 18, BLACK);
     text_draw(TextFormat("%d objects    F1: shortcuts",
             (int)app->lvl->nb_obj), 790, GROUND_Y + 100, 20, BLACK);
 }
@@ -208,7 +205,7 @@ void draw_help(void)
         "Ctrl+Z / Y: undo, redo      Ctrl+S: save",
         "Tab / Shift+Tab: change category      1 to 9: object",
         "Home: back to start      Ctrl+wheel: zoom",
-        "Shift+drag: select      R: rotate",
+        "Shift+drag: select      R: rotate      F/G: flip X/Y",
         "P: listen from here      F1 or Esc: close",
     };
 

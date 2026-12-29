@@ -30,7 +30,7 @@ typedef struct s_checkpoint
     double      time;           // instant de la musique
 } t_checkpoint;
 
-typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, QUIT } t_screen;
+typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, COMMUNITY, VERIFY, QUIT } t_screen;
 
 typedef struct s_app
 {
@@ -45,7 +45,7 @@ typedef struct s_app
     double      scroll;         // defilement de l'editeur et de la liste
     double      scroll_y;       // hauteur de la vue de l'editeur
     t_type      tool;
-    int         rot;            // rotation de l'objet a poser
+    int         rot;            // orientation de l'objet a poser (rotation et miroirs)
     int         painting;
     float       edit_zoom;      // zoom de l'editeur
     int         selecting;      // Maj + glisser en cours
