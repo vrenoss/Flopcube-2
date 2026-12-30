@@ -9,6 +9,10 @@ static void wait_response(t_app *a){
 int main(void){
     t_app a={0};
     a.player=create_player(0,0,screen_pos_y(100));
+    community_open(&a);assert(tab==HOME && !req);
+    navigate(6);assert(tab==6 && !req);
+    navigate(8);assert(tab==8 && !req && !profile);
+    navigate(ACCOUNT);assert(!req);
     strcpy(login,"NetworkTest");strcpy(password,"example-long-password");
     auth("register");wait_response(&a);assert(*session);
     strcpy(a.lvl_path,"lvl/custom/Jonctions.lvl");
@@ -64,5 +68,15 @@ int main(void){
         assert(cJSON_GetArraySize(rows)==1);
         assert(!strcmp(str(cJSON_GetArrayItem(rows,0),"name"),"NetworkTest"));
     }
+    navigate(HOME);assert(!req);
+    int pages[]={0,1,2,3,7,8,10};
+    for(int i=0;i<7;i++){
+        navigate(pages[i]);wait_response(&a);
+        assert(!*msg && tab==pages[i]);
+    }
+    show_profile("NetworkTest");wait_response(&a);
+    assert(profile && parent_tab==10 && tab==8);
+    navigate(5);assert(!req && tab==5);
+    puts("Hub, offline, explore, players, publish and rankings OK");
     community_close();puts("C client -> server -> replay -> download OK");
 }

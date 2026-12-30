@@ -375,7 +375,7 @@ void play_screen(t_app *app)
     if (app->hitboxes)
         draw_hitboxes(p, app->lvl, alpha);
     EndMode2D();
-    DrawFPS(10, 10);
+    if (show_fps()) DrawFPS(10, 10);
     hud(app, player_x);
     if(app->assisted)
         text_draw(TextFormat("NOCLIP %s   Accuracy %.2f%%   /   Unranked",app->noclip?"ON":"OFF",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),24,115,25,YELLOW_UI);

@@ -94,6 +94,10 @@ int main(void){
     assert(!record(&a,39));
     a.assisted=1;
     assert(!record(&a,100) && stats_read(a.lvl_path).best==42);
+    limit=144;volume=37;counter=0;sync_on=0;save_preferences();
+    limit=720;volume=100;counter=sync_on=1;read_preferences();
+    assert(limit==144 && volume==37 && !show_fps() && !sync_on && !save_error);
+    puts("Display and volume preferences OK");
     default_keys();assert(g_keys[ACT_RESPAWN][0]==KEY_R);assert(g_keys[ACT_NOCLIP][0]==KEY_N);
     assign(ACT_NOCLIP,0,KEY_J);
     load_keys();assert(g_keys[ACT_NOCLIP][0]==KEY_J);

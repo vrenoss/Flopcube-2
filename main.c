@@ -31,8 +31,7 @@ int main(void)
     load_font();
     InitAudioDevice();
     SetExitKey(KEY_NULL); // ECHAP sert a revenir en arriere
-    int vsync = 1;
-    SetTargetFPS(0);
+    load_preferences();
 
     static t_app app = {.screen = MENU, .message = ""};
     // le jeu est dessine en 1280x720, puis agrandi a la taille de la fenetre
@@ -61,12 +60,7 @@ int main(void)
             ToggleBorderlessWindowed();
 
         if (!keys_capturing() && IsKeyPressed(KEY_F10))
-        {
-            vsync = !vsync;
-            if (vsync) SetWindowState(FLAG_VSYNC_HINT);
-            else ClearWindowState(FLAG_VSYNC_HINT);
-            SetTargetFPS(vsync ? 0 : 720);
-        }
+            toggle_vsync();
         // meme echelle en x et en y pour ne pas deformer l'image
         float sx = (float)GetScreenWidth() / SCREEN_X;
         float sy = (float)GetScreenHeight() / SCREEN_Y;

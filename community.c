@@ -13,8 +13,9 @@
 #include <ctype.h>
 
 enum { LIST=1, AUTH, PLAY_MAP, POST_MAP, ACTION, DOWNLOAD, PROFILE, FRIEND, SCORE, SYNC_SAVE, COMMENTS, WRITE_COMMENT };
+enum { HOME=11, ACCOUNT };
 static const char *tabs[]={"all","approved","popular","mine","mod","","","friends","all","all"};
-static const char *labels[]={"Recent","Approved","Popular","Mine","Review","Publish","Offline","Friends","Profile","Creator","Ranks"};
+static const char *labels[]={"Recent","Approved","Popular","Published","Review","Publish","Downloads","Friends feed","Profiles","Creator","Ranks"};
 static char login[25],password[97],query[40],session[80],account[25],msg[160];
 static int mod,tab,page,focus,filter,selected=-1,rate=5,quality=3,creator_board,mode,vid;
 static cJSON *rows,*profile,*comments;
@@ -121,7 +122,15 @@ static void send_request(int op,const char *url,const void *data,int n)
 static void fetch_profile(void){
     if(*person)send_request(PROFILE,TextFormat("/profile/%s?page=%d",person,page),NULL,0);
 }
+static int parent_tab=HOME,parent_page,parent_filter;
+static char parent_query[sizeof query];
 static void show_profile(const char *name){
+    if(tab!=8 && tab!=9){
+        parent_tab=tab;
+        parent_page=page;
+        parent_filter=filter;
+        snprintf(parent_query,sizeof parent_query,"%s",query);
+    }
     snprintf(person,sizeof person,"%s",name);
     search_name[0]=0;
     tab=8;page=focus=0;selected=-1;
@@ -130,6 +139,7 @@ static void show_profile(const char *name){
 }
 static void refresh(void)
 {
+    if(tab<0 || tab>10 || tab==5 || tab==6 || tab==8)return;
     selected=-1;
     cJSON_Delete(rows); rows=NULL;
     if(tab==10){
@@ -295,7 +305,7 @@ static void poll_request(t_app *a)
         snprintf(session,sizeof session,"%s",str(r,"token"));
         snprintf(account,sizeof account,"%s",str(r,"name"));
         mod=!strcmp(str(r,"role"),"admin")||!strcmp(str(r,"role"),"mod");
-        focus=tab=page=filter=0;query[0]=0;
+        tab=HOME;focus=page=filter=0;query[0]=0;
         if(return_publish && ready)tab=5;
         return_publish=0;
         stats_account(account);
@@ -307,7 +317,7 @@ static void poll_request(t_app *a)
 }
 void community_open(t_app *a){
     discussion=options=return_publish=0;draft[0]=0;
-    a->screen=COMMUNITY;tab=page=filter=focus=0;query[0]=0;refresh();
+    a->screen=COMMUNITY;tab=HOME;page=filter=focus=0;query[0]=0;note("");
 }
 void community_restart(void){length=ready=0;reward[0]=0;}
 void community_record(int down){
@@ -438,24 +448,17 @@ void custom_publish(t_app *a)
     discussion=options=page=filter=focus=0;query[0]=0;
     if(*session){tab=5;publish();}
     else{
-        tab=0;return_publish=1;
+        tab=ACCOUNT;return_publish=1;
         cJSON_Delete(rows);rows=NULL;
         note("Log in, then click Publish to send your verified level.");
     }
 }
-#define INK ((Color){20,15,49,255})
-#define PAPER ((Color){255,250,224,255})
-#define GRAPE_UI ((Color){81,57,157,255})
-#define MINT ((Color){89,237,192,255})
-#define ROSE ((Color){255,118,152,255})
-
-
 static void panel(Rectangle r, Color fill)
 {
-    Rectangle shadow={r.x-3,r.y-3,r.width+6,r.height+10};
-    DrawRectangleRounded(shadow,.22f,8,INK);
-    DrawRectangleRounded(r,.22f,8,fill);
+    DrawRectangleRec(r,fill);
+    DrawRectangleLinesEx(r,5,BLACK);
 }
+
 static void fit(const char *s,int x,int y,int w,int size,Color c)
 {
     while(size>12 && text_width(s,size)>w)size--;
@@ -465,23 +468,16 @@ static void fit(const char *s,int x,int y,int w,int size,Color c)
 }
 static int hot(Rectangle r){return CheckCollisionPointRec(GetMousePosition(),r);}
 static int clicked(Rectangle r){return hot(r)&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);}
-static void comic_bg(void)
+static void community_bg(void)
 {
-    DrawRectangleGradientV(0,0,1280,720,(Color){101,68,193,255},(Color){42,34,105,255});
-    for(int y=0;y<720;y+=20)
-        for(int x=(y%40?10:0);x<1280;x+=20)
-            DrawCircle(x,y,2,Fade(WHITE,.09f));
-    DrawRectangle(0,0,1280,76,INK);
+    DrawRectangle(0,0,SCREEN_X,SCREEN_Y,DARK_BG);
 }
-static int btn(int x,int y,int w,const char *s,int active){
-    Rectangle r={x,y,w,42};
-    int over=hot(r),size=21;
-    if(over)r.y-=2;
-    panel(r,over?MINT:active?YELLOW_UI:PAPER);
-    while(size>12 && text_width(s,size)>w-16)size--;
-    text_draw(s,x+(w-text_width(s,size))/2,r.y+(42-size)/2-1,size,INK);
-    return over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+
+static int btn(int x,int y,int w,const char *s,int active)
+{
+    return gd_button((Rectangle){x,y,w,42},s,23,active);
 }
+
 static void field(int x,int y,int w,int id,char *buf,int max,const char *hint){
     Rectangle box={x,y,w,44};
     if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&CheckCollisionPointRec(GetMousePosition(),box))focus=id;
@@ -495,8 +491,8 @@ static void field(int x,int y,int w,int id,char *buf,int max,const char *hint){
         if(IsKeyPressed(KEY_BACKSPACE)&&n)buf[--n]=0;
     }
     char mask[100];memset(mask,'*',n);mask[n]=0;
-    DrawRectangleRounded(box,.35f,6,INK);
-    DrawRectangleRoundedLinesEx(box,.35f,6,2,focus==id?YELLOW_UI:LIGHTGRAY);
+    DrawRectangleRec(box,BLACK);
+    DrawRectangleLinesEx(box,3,focus==id?YELLOW_UI:LIGHTGRAY);
     const char *v=id==2?mask:buf;
     while(text_width(v,20)>w-22)v++;
     text_draw(n?v:hint,x+10,y+10,20,n?WHITE:LIGHTGRAY);
@@ -566,13 +562,13 @@ static void comment_panel(void)
         discussion=0;focus=0;note("");return;
     }
     int count=cJSON_GetArraySize(comments);
-    if(!count)text_draw("No comments yet",485,298,28,PAPER);
+    if(!count)text_draw("No comments yet",485,298,28,YELLOW_UI);
     for(int i=0;i<5 && i<count;i++){
         cJSON *row=cJSON_GetArrayItem(comments,i);
         int y=154+77*i;
-        panel((Rectangle){58,y,1160,68},PAPER);
-        fit(str(row,"owner"),76,y+7,880,19,GRAPE_UI);
-        fit(str(row,"body"),76,y+32,1000,21,INK);
+        panel((Rectangle){58,y,1160,68},YELLOW_UI);
+        fit(str(row,"owner"),76,y+7,880,19,DARK_BG);
+        fit(str(row,"body"),76,y+32,1000,21,BLACK);
         if((mod || !strcmp(str(row,"owner"),account)) && btn(1094,y+12,110,"Delete",0)){
             cJSON *body=cJSON_CreateObject();
             cJSON_AddNumberToObject(body,"delete",num(row,"id"));
@@ -592,13 +588,13 @@ static void comment_panel(void)
             do {n--;} while(n && (draft[n]&0xc0)==0x80);
             draft[n]=0;
         }
-        panel((Rectangle){58,548,990,56},INK);
+        panel((Rectangle){58,548,990,56},BLACK);
         const char *visible=draft;
         while(text_width(visible,21)>855){
             GetCodepointNext(visible,&bytes);visible+=bytes;
         }
         text_draw(*draft?visible:"Write a comment...",76,564,21,*draft?WHITE:LIGHTGRAY);
-        text_draw(TextFormat("%d/140",GetCodepointCount(draft)),945,565,18,MINT);
+        text_draw(TextFormat("%d/140",GetCodepointCount(draft)),945,565,18,YELLOW_UI);
         if((btn(1066,555,152,"Post",1)||IsKeyPressed(KEY_ENTER)) && *draft){
             cJSON *body=cJSON_CreateObject();
             cJSON_AddStringToObject(body,"text",draft);
@@ -614,7 +610,7 @@ static void details(void){
     cJSON *r=cJSON_GetArrayItem(rows,selected);
     if(!r)return;
     vid=num(r,"vid");
-    panel((Rectangle){830,205,398,417},INK);
+    panel((Rectangle){830,205,398,tab==4?417:246},BLACK);
     text_draw(TextFormat("#%d   v%d   by %s",num(r,"id"),num(r,"rev"),str(r,"owner")),848,222,17,WHITE);
     text_draw(TextFormat("%s   +%d   /   -%d",str(r,"state"),num(r,"likes"),num(r,"dislikes")),848,253,20,YELLOW_UI);
     if(!num(r,"hidden")){
@@ -627,8 +623,12 @@ static void details(void){
     }
     if(btn(847,351+35,359,"Creator profile",0)){show_profile(str(r,"owner"));return;}
     if(num(r,"quality"))
-        text_draw(TextFormat("Quality  %d / 5",num(r,"quality")),80,394,25,MINT);
-    if(!mod)return;
+        text_draw(TextFormat("Quality  %d / 5",num(r,"quality")),80,394,25,YELLOW_UI);
+    if(!mod || tab!=4){
+        fit(TextFormat("Difficulty   %d / 10      |      %d seconds",num(r,"rating"),
+            (num(r,"ticks")+PHYSICS_HZ-1)/PHYSICS_HZ),80,447,648,22,YELLOW_UI);
+        return;
+    }
     text_draw(TextFormat("Quality   %d / 5",quality),80,451,25,WHITE);
     if(btn(293,442,56,"-",0) && quality>1)quality--;
     if(btn(362,442,56,"+",0) && quality<5)quality++;
@@ -644,7 +644,7 @@ static void details(void){
 static void profile_panel(void);
 static Color difficulty_color(int n)
 {
-    return !n?LIGHTGRAY:n<=3?MINT:n<=6?YELLOW_UI:n<=8?ORANGE:ROSE;
+    return !n?LIGHTGRAY:n<=3?YELLOW_UI:n<=6?YELLOW_HOVER:ORANGE;
 }
 
 // Each badge uses the player's own sprite and a colour keyed to difficulty.
@@ -654,26 +654,26 @@ static void tile(t_app *a,cJSON *r,int i)
     Rectangle box={x,y,586,117},more={x+519,y+7,54,34};
     Color accent=difficulty_color(d);
     int hover=hot(box)&&!hot(more);
-    panel(box,hover?WHITE:PAPER);
-    DrawRectangleRounded((Rectangle){x+9,y+9,90,99},.22f,8,accent);
+    panel(box,hover?YELLOW_HOVER:YELLOW_UI);
+    DrawRectangle(x+9,y+9,90,99,accent);
     Texture2D t=a->assets.player;
     DrawTexturePro(t,(Rectangle){0,0,t.width,t.height},(Rectangle){x+54,y+41,49,49},
                    (Vector2){24,24},hover?9:-9,WHITE);
     const char *rank=num(r,"hidden")?"Hidden":d?TextFormat("%d/10",d):"Unrated";
-    text_draw(rank,x+54-text_width(rank,18)/2,y+77,18,INK);
-    fit(str(r,"title"),x+115,y+8,394,29,INK);
-    fit(TextFormat("by %s",str(r,"owner")),x+116,y+45,277,19,GRAPE_UI);
+    text_draw(rank,x+54-text_width(rank,18)/2,y+77,18,BLACK);
+    fit(str(r,"title"),x+115,y+8,394,29,BLACK);
+    fit(TextFormat("by %s",str(r,"owner")),x+116,y+45,277,19,DARK_BG);
     int duration=(num(r,"ticks")+PHYSICS_HZ-1)/PHYSICS_HZ;
-    text_draw(TextFormat("%d:%02d",duration/60,duration%60),x+405,y+46,17,INK);
-    text_draw(TextFormat("+%d / -%d",num(r,"likes"),num(r,"dislikes")),x+470,y+46,16,INK);
-    DrawRectangleRounded((Rectangle){x+115,y+84,367,12},1,6,(Color){213,206,214,255});
-    if(bests[i])DrawRectangleRounded((Rectangle){x+115,y+84,367*bests[i]/100.f,12},1,6,GRAPE_UI);
-    text_draw(TextFormat("%d%%",bests[i]),x+496,y+76,21,INK);
-    DrawRectangleRounded(more,.5f,6,hot(more)?YELLOW_UI:(Color){232,224,214,255});
-    for(int k=-1;k<=1;k++)DrawCircle(x+546+11*k,y+24,3,INK);
+    text_draw(TextFormat("%d:%02d",duration/60,duration%60),x+405,y+46,17,BLACK);
+    text_draw(TextFormat("+%d / -%d",num(r,"likes"),num(r,"dislikes")),x+470,y+46,16,BLACK);
+    DrawRectangle(x+115,y+84,367,12,YELLOW_HOVER);
+    if(bests[i])DrawRectangle(x+115,y+84,367*bests[i]/100,12,BLACK);
+    text_draw(TextFormat("%d%%",bests[i]),x+496,y+76,21,BLACK);
+    DrawRectangleRec(more,hot(more)?ORANGE:YELLOW_HOVER);
+    for(int k=-1;k<=1;k++)DrawCircle(x+546+11*k,y+24,3,BLACK);
     if(clicked(box)){
         selected=i;rate=d?d:5;quality=num(r,"quality")?num(r,"quality"):3;vid=num(r,"vid");
-        if(hot(more)||num(r,"hidden"))options=1;
+        if(tab==4||hot(more)||num(r,"hidden"))options=1;
         else send_request(PLAY_MAP,TextFormat("/play/%d",vid),NULL,0);
     }
 }
@@ -689,17 +689,17 @@ static void rankings(void)
     text_draw("Flop Points",768,165,21,creator_board?WHITE:YELLOW_UI);
     text_draw("Creator Points",1010,165,21,creator_board?YELLOW_UI:WHITE);
     int count=cJSON_GetArraySize(rows);
-    if(!count)text_draw("No players yet",520,360,29,PAPER);
+    if(!count)text_draw("No players yet",520,360,29,YELLOW_UI);
     for(int i=0;i<6 && i<count;i++){
         cJSON *row=cJSON_GetArrayItem(rows,i);
         int y=217+i*70,rank=page*6+i+1;
         Rectangle r={44,y,1190,57};
-        panel(r,hot(r)?MINT:PAPER);
-        DrawRectangleRounded((Rectangle){54,y+6,108,45},.4,8,rank==1?YELLOW_UI:INK);
-        text_draw(TextFormat("#%d",rank),70,y+13,23,rank==1?INK:WHITE);
-        fit(str(row,"name"),188,y+11,520,27,INK);
-        text_draw(TextFormat("%d",num(row,"fp")),803,y+11,26,creator_board?INK:GRAPE_UI);
-        text_draw(TextFormat("%d",num(row,"cp")),1062,y+11,26,creator_board?GRAPE_UI:INK);
+        panel(r,hot(r)?YELLOW_HOVER:YELLOW_UI);
+        DrawRectangle(54,y+6,108,45,rank==1?ORANGE:BLACK);
+        text_draw(TextFormat("#%d",rank),70,y+13,23,rank==1?BLACK:WHITE);
+        fit(str(row,"name"),188,y+11,520,27,BLACK);
+        text_draw(TextFormat("%d",num(row,"fp")),803,y+11,26,creator_board?BLACK:DARK_BG);
+        text_draw(TextFormat("%d",num(row,"cp")),1062,y+11,26,creator_board?DARK_BG:BLACK);
         if(clicked(r)){show_profile(str(row,"name"));return;}
     }
     if(page && btn(858,650,128,"Previous",0)){page--;refresh();return;}
@@ -707,23 +707,123 @@ static void rankings(void)
     if(count>6 && btn(1115,650,121,"Next",0)){page++;refresh();}
 }
 
+static void navigate(int dest)
+{
+    page=filter=focus=options=discussion=0;
+    selected=-1;query[0]=0;note("");
+    if(dest==8){
+        tab=8;parent_tab=HOME;
+        if(*account){show_profile(account);return;}
+        cJSON_Delete(profile);profile=NULL;person[0]=search_name[0]=0;
+    }
+    tab=dest;
+    if(tab<=4 || tab==7 || tab==9 || tab==10)refresh();
+}
+
+static const char *section(void)
+{
+    switch(tab){
+        case 3: case 5: case 6:return "My levels";
+        case 7: case 8: case 9:return "Players";
+        case 4:return "Moderation";
+        case 10:return "Rankings";
+        case ACCOUNT:return "Account";
+        default:return "Explore";
+    }
+}
+
+static void home_panel(t_app *a)
+{
+    const char *names[]={"Explore","My levels","Players","Rankings","Moderation"};
+    int target[]={0,*session?3:6,8,10,4};
+    int width=text_width("COMMUNITY",60);
+    text_draw("COMMUNITY",(SCREEN_X-width)/2,70,60,YELLOW_UI);
+    draw_dancing_two((SCREEN_X+width)/2+30,105);
+    draw_splash((SCREEN_X+width)/2+60,175);
+    for(int i=0;i<4+mod;i++){
+        if(gd_button((Rectangle){490,220+i*98,300,70},names[i],40,0)){
+            navigate(target[i]);return;
+        }
+    }
+    if(gd_button((Rectangle){962,24,278,60},*session?"My account":"Log in / Register",29,0)){
+        navigate(ACCOUNT);return;
+    }
+    if(*account)fit(account,968,92,265,23,WHITE);
+    fit(msg,44,553,403,20,YELLOW_UI);
+    if(button(a,BTN_BACK,(Rectangle){40,630,200,60},"BACK") || IsKeyPressed(KEY_ESCAPE))
+        a->screen=MENU;
+}
+
+static void account_panel(t_app *a)
+{
+    panel((Rectangle){270,152,740,410},BLACK);
+    if(!*session){
+        text_draw("Log in or create an account",315,182,32,YELLOW_UI);
+        field(315,258,648,1,login,24,"Username");
+        field(315,321,648,2,password,96,"Password (10+)");
+        if(btn(315,408,310,"Log in",1)||IsKeyPressed(KEY_ENTER)){auth("login");return;}
+        if(btn(651,408,312,"Register",0))auth("register");
+        text_draw("Your records sync when you log in.",315,489,21,WHITE);
+        return;
+    }
+    fit(account,315,181,635,35,YELLOW_UI);
+    if(btn(315,252,304,"My profile",0)){navigate(8);return;}
+    if(btn(643,252,320,"Log out",0)){
+        stats_account(NULL);account[0]=session[0]=0;mod=ready=0;
+        cJSON_Delete(profile);profile=NULL;
+        cJSON_Delete(rows);rows=NULL;
+        community_open(a);return;
+    }
+    text_draw("Progress",315,336,27,YELLOW_UI);
+    text_draw("Import local adds guest records from this device.",315,380,21,WHITE);
+    if(btn(315,447,304,"Sync progress",1)){start_sync();return;}
+    if(btn(643,447,320,"Import local",0)){
+        clear_batch();sync_page=sync_failed=0;
+        saves=LoadDirectoryFilesEx(SAVE_DIR,".sav",false);
+        sync_batch();
+    }
+}
+
+static int section_tabs(void)
+{
+    static const int explore[]={0,2,1},library[]={3,5,6},people[]={8,7};
+    const int *items=explore;
+    int count=3;
+    if(tab==3||tab==5||tab==6)items=library;
+    else if(tab==8||tab==7||tab==9){items=people;count=2;}
+    else if(tab==4||tab==10){
+        text_draw(tab==4?"Reports and level review":"Player rankings",44,95,28,YELLOW_UI);
+        return 0;
+    }
+    for(int j=0;j<count;j++){
+        int id=items[j];
+        int locked=!*session && (id==3||id==5||id==7);
+        const char *name=locked?TextFormat("%s   /   Log in",labels[id]):labels[id];
+        if(btn(44+252*j,92,238,name,tab==id)){
+            navigate(locked?ACCOUNT:id);return 1;
+        }
+    }
+    return 0;
+}
+
 void community_screen(t_app *a){
     poll_request(a);
     if(a->screen!=COMMUNITY)return;
-    comic_bg();
-    text_draw("Community",39,16,39,YELLOW_UI);
+    community_bg();
+    if(tab==HOME && !req){home_panel(a);return;}
+    text_draw("Community",39,16,36,YELLOW_UI);
     if(req){
         text_draw(msg,320,25,22,WHITE);
         if(mode!=SCORE && (IsKeyPressed(KEY_ESCAPE)||btn(1070,15,160,"Cancel",0))){
-            release();note("");a->screen=MENU;
+            release();clear_batch();navigate(HOME);
         }
         return;
     }
     if(discussion){comment_panel();return;}
     if(options){
         cJSON *r=cJSON_GetArrayItem(rows,selected);
-        DrawRectangle(0,76,1280,644,Fade(INK,.66));
-        panel((Rectangle){40,204,750,418},GRAPE_UI);
+        DrawRectangle(0,76,1280,644,Fade(BLACK,.66));
+        panel((Rectangle){40,204,750,418},DARK_BG);
         fit(str(r,"title"),80,272,660,46,YELLOW_UI);
         fit(TextFormat("by %s",str(r,"owner")),80,342,650,32,WHITE);
         if(btn(80,515,250,"Back to levels",0)||IsKeyPressed(KEY_ESCAPE)){options=0;return;}
@@ -731,41 +831,25 @@ void community_screen(t_app *a){
         if(req || tab==8)options=0;
         return;
     }
-    if(!*session){
-        field(327,14,230,1,login,24,"Username");
-        field(572,14,271,2,password,96,"Password (10+)");
-        if(btn(860,15,163,"Log in",1)){auth("login");return;}
-        if(btn(1040,15,190,"Register",0)){auth("register");return;}
-    }else{
-        if(btn(305,15,209,"Import local",0)){
-            clear_batch();sync_page=sync_failed=0;
-            saves=LoadDirectoryFilesEx(SAVE_DIR,".sav",false);
-            sync_batch();return;
-        }
-        if(btn(530,15,208,"Sync progress",0)){start_sync();return;}
-        if(btn(757,15,300,account,tab==8)){show_profile(account);return;}
-        if(btn(1075,15,155,"Log out",0)){
-            stats_account(NULL);
-            account[0]=session[0]=0;mod=ready=0;community_open(a);return;
-        }
-    }
-    int order[]={0,1,2,10,7,3,5,6,8,4};
-    int count=*session?9+mod:6, w=1200/count,slot=0;
-    for(int j=0;j<10;j++){
-        int i=order[j];
-        if((i==4&&!mod)||((i==3||i==5||i==7)&&!*session))continue;
-        if(btn(44+w*slot++,91,w-12,labels[i],i==tab)){
-            tab=i;page=filter=focus=0;query[0]=0;note("");
-            if(tab==8)show_profile(account);
-            else if(tab<5||tab==7||tab==10)refresh();
-            return;
-        }
+    if(tab!=HOME)text_draw(TextFormat("/   %s",section()),287,23,26,WHITE);
+    if(tab!=ACCOUNT && btn(958,15,276,*account?"My account":"Log in / Register",0)){
+        navigate(ACCOUNT);return;
     }
     if(btn(44,650,135,"Back",0)||IsKeyPressed(KEY_ESCAPE)){
         if(tab==9){show_profile(creator);return;}
-        a->screen=MENU;memset(password,0,sizeof password);return;
+        if(tab==8 && parent_tab!=HOME){
+            tab=parent_tab;page=parent_page;filter=parent_filter;focus=0;
+            snprintf(query,sizeof query,"%s",parent_query);
+            parent_tab=HOME;note("");refresh();return;
+        }
+        memset(password,0,sizeof password);
+        return_publish=0;navigate(HOME);
+        return;
     }
-    fit(msg,202,662,686,19,YELLOW_UI);
+    fit(msg,202,662,630,19,YELLOW_UI);
+
+    if(tab==ACCOUNT){account_panel(a);return;}
+    if(section_tabs())return;
     if(tab==10){rankings();return;}
     if(tab==8){profile_panel();return;}
     if(tab==6){offline(a);return;}
@@ -778,7 +862,7 @@ void community_screen(t_app *a){
     if(tab==9 && btn(857,155,245,creator,1)){show_profile(creator);return;}
     if(btn(1115,155,121,"Refresh",0)){refresh();return;}
     int n=cJSON_GetArraySize(rows);
-    if(!n)text_draw(tab==7?"No recent levels from friends.":"No levels found.",434,371,28,PAPER);
+    if(!n)text_draw(tab==7?"No recent levels from friends.":"No levels found.",434,371,28,YELLOW_UI);
     for(int i=0;i<6&&i<n;i++){
         tile(a,cJSON_GetArrayItem(rows,i),i);
         if(req||options)return;
@@ -804,11 +888,17 @@ static void profile_panel(void)
         return;
     }
     if(*account && btn(993,154,217,"My profile",0)){show_profile(account);return;}
-    if(!profile)return;
-    panel((Rectangle){50,222,548,358},INK);
+    if(!profile){
+        if(!*session){
+            text_draw("Find a player by username",360,320,34,YELLOW_UI);
+            if(btn(434,394,412,"Log in to manage friends",1))navigate(ACCOUNT);
+        }
+        return;
+    }
+    panel((Rectangle){50,222,548,358},BLACK);
     fit(person,78,246,480,33,YELLOW_UI);
     text_draw(TextFormat("%d   Flop Points",num(profile,"fp")),78,315,30,WHITE);
-    text_draw(TextFormat("%d   Creator Points",num(profile,"cp")),78,365,30,SKYBLUE);
+    text_draw(TextFormat("%d   Creator Points",num(profile,"cp")),78,365,30,RAYWHITE);
     if(btn(78,440,488,"Published levels",1)){
         snprintf(creator,sizeof creator,"%s",person);
         tab=9;page=filter=focus=0;query[0]=0;refresh();return;
@@ -861,8 +951,8 @@ void open_card(t_app *a,t_screen back,int online)
 void level_card(t_app *a)
 {
     cJSON *r=online_card?cJSON_GetArrayItem(rows,selected):NULL;
-    comic_bg();
-    panel((Rectangle){209,67,862,576},GRAPE_UI);
+    community_bg();
+    panel((Rectangle){209,67,862,576},DARK_BG);
     const char *name=r?str(r,"title"):GetFileNameWithoutExt(a->lvl_path);
     int size=48;
     while(size>14 && text_width(name,size)>790)size--;
@@ -870,7 +960,7 @@ void level_card(t_app *a)
     if(r && btn(430,169,420,TextFormat("By %s",str(r,"owner")),0)){
         a->screen=COMMUNITY;show_profile(str(r,"owner"));return;
     }
-    if(!r)centered(a->back==COMMUNITY?"Offline":a->custom?"Custom":"Official",176,26,SKYBLUE);
+    if(!r)centered(a->back==COMMUNITY?"Offline":a->custom?"Custom":"Official",176,26,RAYWHITE);
     const char *track=*a->lvl->music?GetFileNameWithoutExt(a->lvl->music):"No music";
     size=26;
     while(size>14 && text_width(track,size)>720)size--;
@@ -888,7 +978,7 @@ void level_card(t_app *a)
     if(a->back==SELECT && a->custom){
         const char *hint=custom_error?custom_error:custom_verified(a)?"Verified replay saved":
             a->noclip?"Noclip cannot verify a level":"Finish in normal mode to verify this saved version";
-        centered(hint,442,21,custom_error?ROSE:custom_verified(a)?MINT:SKYBLUE);
+        centered(hint,442,21,custom_error?ORANGE:custom_verified(a)?YELLOW_UI:RAYWHITE);
         if(!custom_error && btn(470,589,294,custom_verified(a)?(*session?"Publish":"Log in to publish"):"Verify",1)){
             if(custom_verified(a))custom_publish(a);
             else {a->noclip=0;start_play(a,SELECT);}
@@ -896,8 +986,8 @@ void level_card(t_app *a)
         }
     }
     else centered(a->noclip?"Training only   /   No records or points":!card_rating?"No points for this level":
-        *session?"First verified clear only":"Log in before playing to earn points",442,21,SKYBLUE);
-    centered(TextFormat("Best   %d%%",card_best),480,22,PAPER);
+        *session?"First verified clear only":"Log in before playing to earn points",442,21,RAYWHITE);
+    centered(TextFormat("Best   %d%%",card_best),480,22,YELLOW_UI);
     if(r && btn(470,589,294,"Comments",0)){
         a->screen=COMMUNITY;open_comments(r);return;
     }

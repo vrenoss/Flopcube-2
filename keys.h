@@ -17,6 +17,9 @@ int     action_down(t_action a);
 int     action_pressed(t_action a);
 int     action_repeat(t_action a);  // appui, puis repetition si maintenu
 void    load_keys(void);
+void    load_preferences(void);
+void    toggle_vsync(void);
+int     show_fps(void);
 int     keys_capturing(void);
 
 #endif
