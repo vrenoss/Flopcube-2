@@ -20,10 +20,10 @@ int replace_file(const char *from, const char *to);
 **   version 1 (encore lue) : colonne u16 | ligne u8 | type u8
 **   octet type : 6 bits de type, puis 2 bits de rotation (poids forts)
 */
-#define VERSION 5
+#define VERSION 6
 #define START 6     // v4 : debut musique en ms u32, vitesse u8, mode u8
 #define META 4      // r, g, b, longueur du nom
-#define OBJ_SIZE 8 // v5 : un octet supplementaire pour les miroirs
+#define OBJ_SIZE 12 // v6 : x et bas en 1/40 de case, miroirs, taille en quarts, RGB
 #define HEADER 14
 #define MAX_OBJS 100000
 
@@ -72,7 +72,7 @@ t_lvl *load_lvl(const char *path)
         || (version = get(head + 4, 2)) < 1 || version > VERSION
         || (count = get(head + 6, 4)) > MAX_OBJS)
         goto end;
-    size = version == 1 ? 4 : version < 5 ? 7 : OBJ_SIZE;
+    size = version == 1 ? 4 : version < 5 ? 7 : version == 5 ? 8 : OBJ_SIZE;
     len = (size_t)count * size;
     data = malloc(len + META + MUSIC_NAME + START);
     if (!data)
@@ -103,8 +103,8 @@ t_lvl *load_lvl(const char *path)
         const uint8_t *in = data + len + extra - START;
 
         lvl->music_offset = get(in, 4) / 1000.0f;
-        lvl->start_speed = in[4] < 3 ? in[4] : 0;
-        lvl->start_mode = in[5] <= MODE_UFO ? in[5] : 0;
+        lvl->start_speed = in[4] < 4 ? in[4] : 0;
+        lvl->start_mode = in[5] <= MODE_ROBOT ? in[5] : 0;
     }
     for (uint32_t i = 0; lvl && i < count; i++)
     {
@@ -114,8 +114,24 @@ t_lvl *load_lvl(const char *path)
         uint8_t byte = in[version == 1 ? 3 : 6];
         t_type type = (byte & 0x3F) < OBJ_COUNT ? (byte & 0x3F) : OBJ_BLOCK1;
 
-        add_obj(create_obj(col * b, GROUND_Y - (row + 1) * b, b,
-                type, (byte >> 6) | (version >= 5 ? in[7] & 12 : 0)), lvl);
+        double scale = 1;
+        if (version == 6)
+        {
+            if (in[8] < 1 || in[8] > 8 || (byte & 63) >= OBJ_COUNT)
+            {
+                free_lvl(lvl);
+                lvl = NULL;
+                goto end;
+            }
+            col = get(in, 4) / 40.0;
+            row = get(in+4, 2) / 40.0;
+            scale = in[8] / 4.0;
+        }
+        t_obj *o = create_obj(col*b, GROUND_Y-(row+scale)*b, b*scale,
+                type, (byte >> 6) | (version >= 5 ? in[7] & 12 : 0));
+        if (!o) { free_lvl(lvl); lvl=NULL; goto end; }
+        if (version == 6) o->color = (Color){in[9],in[10],in[11],255};
+        add_obj(o, lvl);
     }
 end:
     free(data);
@@ -144,10 +160,14 @@ int save_lvl(const t_lvl *lvl, const char *path)
 
         uint8_t *out = data + i * OBJ_SIZE;
 
-        put(out, (uint32_t)lround(o->x / b * 10), 4);
-        put(out + 4, (uint32_t)lround(((GROUND_Y - o->y) / b - 1) * 10), 2);
+        put(out, (uint32_t)lround(o->x / b * 40), 4);
+        put(out + 4, (uint32_t)lround((GROUND_Y - o->y - o->w) / b * 40), 2);
         out[6] = o->type | ((o->rot & OBJ_ROT_MASK) << 6);
         out[7] = o->rot & (OBJ_FLIP_X | OBJ_FLIP_Y);
+        out[8] = lround(o->w * 4 / b);
+        out[9] = o->color.r;
+        out[10] = o->color.g;
+        out[11] = o->color.b;
     }
     data[len] = lvl->bg.r;
     data[len + 1] = lvl->bg.g;

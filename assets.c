@@ -13,7 +13,8 @@ static const char *g_objs[TEX_COUNT] = {
     "portal_cube", "portal_ship", "portal_ball", "portal_wave",
     "portal_ufo", "startpos", "speed1", "speed2", "speed3",
     "slop_1", "slop_2", "slop_long_1", "slop_long_2",
-    "orb_green", "orb_black"
+    "orb_green", "orb_black", "orb_red", "orb_purple", "pad_red", "pad_purple", "portal_robot",
+    "portal_mini", "portal_full", "speed_half"
 };
 
 void load_assets(t_assets *assets)

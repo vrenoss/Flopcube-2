@@ -35,13 +35,13 @@ static const t_cat g_cats[] = {
         OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_SLAB}},
     {"Slopes", 4, {OBJ_SLOPE, OBJ_SLOPE_2, OBJ_SLOPE_LONG, OBJ_SLOPE_LONG_2}},
     {"Spikes", 1, {OBJ_SPIKE}},
-    {"Orbs & pads", 6, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
-        OBJ_PAD_BLUE, OBJ_ORB_GREEN, OBJ_ORB_BLACK}},
-    {"Portals", 9, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
+    {"Orbs & pads", 10, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
+        OBJ_PAD_BLUE, OBJ_ORB_GREEN, OBJ_ORB_BLACK, OBJ_ORB_RED, OBJ_ORB_PURPLE, OBJ_PAD_RED, OBJ_PAD_PURPLE}},
+    {"Portals", 10, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
         OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO, OBJ_PORTAL_INVERT,
-        OBJ_PORTAL_NORMAL, OBJ_MINI, OBJ_FULL}},
-    {"Speed", 3, {OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3}},
-    {"Start", 1, {OBJ_STARTPOS}},
+        OBJ_PORTAL_NORMAL, OBJ_MINI, OBJ_FULL, OBJ_PORTAL_ROBOT}},
+    {"Speed", 4, {OBJ_SPEED_HALF, OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3}},
+    {"Triggers", 2, {OBJ_COLOR, OBJ_STARTPOS}},
 };
 # define CATS (int)(sizeof g_cats / sizeof g_cats[0])
 
@@ -58,15 +58,16 @@ static void icon(t_app *app, t_type type, Rectangle s)
 void palette(t_app *app)
 {
     static int cat;
+    if(app->tool==OBJ_BLOCK1)cat=0;
     const char *name = obj_def(app->tool)->name;
     int shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
     int old = cat;
 
-    DrawRectangle(0, GROUND_Y, SCREEN_X, 5, BLACK);
+
     if (IsKeyPressed(KEY_TAB))
         cat = (cat + (shift ? CATS - 1 : 1)) % CATS;
     for (int c = 0; c < CATS; c++)
-        if (gd_button((Rectangle){12 + c * 170, GROUND_Y + 10, 162, 38},
+        if (gd_button((Rectangle){18 + c * 178, 588, 170, 38},
                 g_cats[c].name, 22, c == cat))
             cat = c;
     if (cat != old)
@@ -74,10 +75,10 @@ void palette(t_app *app)
     for (int k = 0; k < g_cats[cat].count; k++)
     {
         t_type type = g_cats[cat].items[k];
-        Rectangle s = {12 + k * 76, GROUND_Y + 54, 70, 74};
+        Rectangle s = {18 + k * 77, 633, 70, 74};
         int over = CheckCollisionPointRec(GetMousePosition(), s);
 
-        if ((k < 9 && IsKeyPressed(KEY_ONE + k))
+        if ((IsKeyPressed(k == 9 ? KEY_ZERO : KEY_ONE + k))
             || (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)))
             app->tool = type;
         if (over)
@@ -85,12 +86,11 @@ void palette(t_app *app)
         DrawRectangleRec(s, app->tool == type ? ORANGE : BLACK);
         DrawRectangle(s.x + 5, s.y + 5, 60, 64, over ? GRAY : DARK_BG);
         icon(app, type, s);
-        if (k < 9)
-            text_draw(TextFormat("%d", k + 1), s.x + 8, s.y + 5, 14, RAYWHITE);
+        if (k < 10)
+            text_draw(TextFormat("%d", (k + 1)%10), s.x + 8, s.y + 5, 14, RAYWHITE);
     }
-    text_draw(name, 1090, GROUND_Y + 66, 18, BLACK);
-    text_draw(TextFormat("%d objects    F1: shortcuts",
-            (int)app->lvl->nb_obj), 790, GROUND_Y + 100, 20, BLACK);
+    text_draw(name, 1100, 644, 18, BLACK);
+    text_draw("F1 Help", 1140, 676, 17, BLACK);
 }
 
 static const char *g_party;
@@ -189,14 +189,15 @@ void draw_help(void)
         "Ctrl+C / X / V: copy, cut, paste",
         "Ctrl+D: duplicate      Ctrl+A: select all",
         "Ctrl+Z / Y: undo, redo      Ctrl+S: save",
-        "Tab / Shift+Tab: change category      1 to 9: object",
+        "Tab / Shift+Tab: change category      1 to 0: object",
         "Home: back to start      Ctrl+wheel: zoom",
         "Shift+drag: select      R: rotate      F/G: flip X/Y",
+        "Edit: select or drag with Free move. Step: 1 to 1/40",
         "P: listen from here      F1 or Esc: close",
     };
 
     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.8f));
     text_draw("Shortcuts", 530, 90, 46, YELLOW_UI);
-    for (int i = 0; i < 7; i++)
+    for (int i = 0; i < 8; i++)
         text_draw(lines[i], 320, 190 + i * 52, 28, RAYWHITE);
 }

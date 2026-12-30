@@ -2,13 +2,26 @@ int replace_file(const char *from, const char *to);
 #include "stats.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+static char folder[96]=SAVE_DIR;
+void stats_account(const char *name)
+{
+    snprintf(folder,sizeof folder,"%s",SAVE_DIR);
+    if(!name || !*name || strlen(name)>24 ||
+       strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=strlen(name))return;
+    MakeDirectory(SAVE_DIR);
+    snprintf(folder,sizeof folder,SAVE_DIR "/player_%s",name);
+    MakeDirectory(folder);
+}
+const char *stats_folder(void){return folder;}
 
 // un fichier par niveau : save/official_nom.sav ou save/custom_nom.sav
 static const char *stats_path(const char *lvl_path)
 {
     const char *dir = GetFileName(GetDirectoryPath(lvl_path));
 
-    return (TextFormat(SAVE_DIR "/%s_%s.sav", dir,
+    return (TextFormat("%s/%s_%s.sav", !strcmp(dir,"custom") ? SAVE_DIR : folder, dir,
             GetFileNameWithoutExt(lvl_path)));
 }
 

@@ -5,6 +5,7 @@
 #include "screen.h"
 
 // vitesses de GD : 10,386 / 12,914 / 15,6 cases par seconde (case = 100)
+# define SPEED_HALF 837.2
 # define SPEED_1 1038.6
 # define SPEED_2 1291.4
 # define SPEED_3 1560.0
@@ -36,8 +37,10 @@
 
 typedef enum e_mode
 {
-    MODE_CUBE, MODE_SHIP, MODE_BALL, MODE_WAVE, MODE_UFO
+    MODE_CUBE, MODE_SHIP, MODE_BALL, MODE_WAVE, MODE_UFO, MODE_ROBOT
 } t_mode;
+
+static inline int ground_mode(t_mode m){ return m == MODE_CUBE || m == MODE_ROBOT; }
 
 typedef struct s_player
 {
@@ -47,6 +50,7 @@ typedef struct s_player
     double vy;
     double jump_force;
     double size, base_size;
+    int thrust, sustain;
     int mini, noclip, contact;
     double angle;
     double prev_angle;

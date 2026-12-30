@@ -70,7 +70,9 @@ static void burst(Vector2 c, float b, Color color, int n)
 void fx_trigger(t_kind kind, Rectangle box, float b)
 {
     Color tint = SKYBLUE;
-    if (kind == KIND_ORB_GREEN) tint = LIME_ORB;
+    if (kind == KIND_ORB_RED || kind == KIND_PAD_RED) tint = RED;
+    else if (kind == KIND_ORB_PURPLE || kind == KIND_PAD_PURPLE) tint = VIOLET;
+    else if (kind == KIND_ORB_GREEN) tint = LIME_ORB;
     else if (kind == KIND_ORB_BLACK) tint = VIOLET_EDGE;
     else if (kind == KIND_ORB_YELLOW || kind == KIND_PAD_YELLOW) tint = GOLD;
     Vector2 center = {box.x + box.width/2, box.y + box.height/2};

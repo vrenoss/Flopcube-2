@@ -23,6 +23,8 @@ typedef struct s_lvl
 } t_lvl;
 
 void    add_obj(t_obj *obj, t_lvl *lvl);
+Color   level_color(const t_lvl *lvl, double x);
+void    draw_visible(t_lvl *lvl, t_assets *assets, double left, double width);
 void    draw_objs(t_lvl *lvl, t_assets *assets, double camera);
 t_lvl   *create_lvl(char *name);
 void    free_lvl(t_lvl *lvl);

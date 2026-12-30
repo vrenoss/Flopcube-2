@@ -12,12 +12,21 @@
 #include <string.h>
 #include <ctype.h>
 
-enum { LIST=1, AUTH, PLAY_MAP, POST_MAP, ACTION, DOWNLOAD, PROFILE, FRIEND, SCORE };
+enum { LIST=1, AUTH, PLAY_MAP, POST_MAP, ACTION, DOWNLOAD, PROFILE, FRIEND, SCORE, SYNC_SAVE, COMMENTS, WRITE_COMMENT };
 static const char *tabs[]={"all","approved","popular","mine","mod","","","friends","all","all"};
-static const char *labels[]={"Recent","Approved","Popular","Mine","Review","Publish","Offline","Friends","Profile","Creator"};
+static const char *labels[]={"Recent","Approved","Popular","Mine","Review","Publish","Offline","Friends","Profile","Creator","Ranks"};
 static char login[25],password[97],query[40],session[80],account[25],msg[160];
-static int mod,tab,page,focus,filter,selected=-1,rate=5,mode,vid;
-static cJSON *rows,*profile;
+static int mod,tab,page,focus,filter,selected=-1,rate=5,quality=3,creator_board,mode,vid;
+static cJSON *rows,*profile,*comments;
+static int discussion, comment_page, lid, sync_page, sync_failed;
+static char draft[300];
+static FilePathList saves;
+static unsigned save_pos;
+static void clear_batch(void){
+    if(saves.paths)UnloadDirectoryFiles(saves);
+    saves=(FilePathList){0};
+    save_pos=0;
+}
 static char person[25],creator[25],search_name[25],reward[64];
 static int online_card, card_rating, options, bests[6],card_best;
 static void load_bests(void){
@@ -40,8 +49,9 @@ static CURL *req;
 static struct curl_slist *headers;
 static char reply[160000];
 static size_t received;
-static unsigned char keys[432000],snapshot[66000],packet[500000];
-static int length,ready,bytes;
+static unsigned char keys[432000],snapshot[97000],packet[540000];
+static int length,ready,bytes,return_publish;
+static const char *custom_error;
 static char title[32],path[512];
 
 static void note(const char *s){snprintf(msg,sizeof msg,"%.110s",s);}
@@ -67,6 +77,8 @@ void community_bests(void){load_bests();}
 void community_close(void)
 {
     release();
+    clear_batch();
+    cJSON_Delete(comments);comments=NULL;
     if(multi){curl_multi_cleanup(multi);curl_global_cleanup();multi=NULL;}
     cJSON_Delete(profile);profile=NULL;
     cJSON_Delete(rows);rows=NULL;
@@ -91,7 +103,7 @@ static void send_request(int op,const char *url,const void *data,int n)
         headers=curl_slist_append(headers,auth);
     }
     if(data){
-        headers=curl_slist_append(headers,op==AUTH?"Content-Type: application/json":"Content-Type: application/octet-stream");
+        headers=curl_slist_append(headers,(op==AUTH||op==WRITE_COMMENT||op==SYNC_SAVE)?"Content-Type: application/json":"Content-Type: application/octet-stream");
         curl_easy_setopt(req,CURLOPT_POSTFIELDSIZE,(long)n);
         curl_easy_setopt(req,CURLOPT_COPYPOSTFIELDS,(const char*)data);
     }
@@ -120,6 +132,10 @@ static void refresh(void)
 {
     selected=-1;
     cJSON_Delete(rows); rows=NULL;
+    if(tab==10){
+        send_request(LIST,TextFormat("/leaderboard?board=%s&page=%d",creator_board?"cp":"fp",page),NULL,0);
+        return;
+    }
     send_request(LIST,TextFormat("/levels?tab=%s&page=%d&q=%s&difficulty=%d&creator=%s",tabs[tab],page,query,filter,tab==9?creator:""),NULL,0);
 }
 static int num(cJSON *r,const char *key){
@@ -128,6 +144,89 @@ static int num(cJSON *r,const char *key){
 static const char *str(cJSON *r,const char *key){
     char *s=cJSON_GetStringValue(cJSON_GetObjectItem(r,key));return s?s:"";
 }
+static void json_post(int op,const char *url,cJSON *body)
+{
+    char *data=cJSON_PrintUnformatted(body);
+    if(data)send_request(op,url,data,strlen(data));
+    else note("Could not encode request");
+    free(data);
+    cJSON_Delete(body);
+}
+
+static int stage_ok(const char *s)
+{
+    return (!strncmp(s,"official_",9)||!strncmp(s,"community_",10)) &&
+        strlen(s)<=89 && strspn(s,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_ -")==strlen(s);
+}
+
+static void sync_batch(void)
+{
+    cJSON *body=cJSON_CreateObject(),*items=cJSON_AddArrayToObject(body,"records");
+    int n=0;
+    while(save_pos<saves.count && n<500){
+        const char *path=saves.paths[save_pos++];
+        const char *stage=GetFileNameWithoutExt(path);
+        if(!stage_ok(stage))continue;
+        FILE *f=fopen(path,"r");
+        if(!f){sync_failed=1;continue;}
+        t_stats s={0};
+        int ok=fscanf(f,"%d %d %d %llu",&s.attempts,&s.best,&s.practice,&s.hash);
+        fclose(f);
+        if(ok!=4){sync_failed=1;continue;}
+        cJSON *entry=cJSON_CreateObject();
+        cJSON_AddStringToObject(entry,"stage",stage);
+        cJSON_AddStringToObject(entry,"hash",TextFormat("%llu",s.hash));
+        cJSON_AddNumberToObject(entry,"attempts",s.attempts);
+        cJSON_AddNumberToObject(entry,"best",s.best);
+        cJSON_AddNumberToObject(entry,"practice",s.practice);
+        cJSON_AddItemToArray(items,entry);n++;
+    }
+    json_post(SYNC_SAVE,TextFormat("/sync?page=%d",sync_page),body);
+}
+
+static void start_sync(void)
+{
+    if(!*session || req)return;
+    clear_batch();
+    sync_page=sync_failed=0;
+    saves=LoadDirectoryFilesEx(stats_folder(),".sav",false);
+    sync_batch();
+}
+
+static void merge_progress(cJSON *r)
+{
+    const char *stage=str(r,"stage"), *hash=str(r,"hash");
+    if(!stage_ok(stage)||!*hash||strlen(hash)>20||strspn(hash,"0123456789")!=strlen(hash))return;
+    char file[128],saved[256];
+    const char *sep=strchr(stage,'_');
+    snprintf(file,sizeof file,"%.*s/%s.lvl",(int)(sep-stage),stage,sep+1);
+    t_stats s=stats_read(file);
+    unsigned long long h=strtoull(hash,NULL,10);
+    if(s.hash && s.hash!=h){
+        t_lvl *map=load_lvl(file);
+        if(!map)return;
+        s=stats_load(file,map);
+        free_lvl(map);
+        if(s.hash!=h)return;
+    }
+    s.hash=h;
+    if(num(r,"best")>s.best)s.best=num(r,"best");
+    if(num(r,"practice")>s.practice)s.practice=num(r,"practice");
+    if(num(r,"attempts")>s.attempts)s.attempts=num(r,"attempts");
+    if(s.best>100||s.practice>100||s.attempts>1000000000)return;
+    snprintf(saved,sizeof saved,"%s/%s.sav",stats_folder(),stage);
+    stats_save(file,&s);
+    t_stats check=stats_read(file);
+    if(!FileExists(saved)||check.hash!=s.hash||check.best!=s.best||check.practice!=s.practice||check.attempts!=s.attempts)
+        sync_failed=1;
+}
+
+static void fetch_comments(void)
+{
+    cJSON_Delete(comments);comments=NULL;
+    send_request(COMMENTS,TextFormat("/comments/%d?page=%d",lid,comment_page),NULL,0);
+}
+
 static void poll_request(t_app *a)
 {
     if(!req)return;
@@ -140,6 +239,7 @@ static void poll_request(t_app *a)
     int ok=event->data.result==CURLE_OK;
     release();
     if(mode==SCORE)snprintf(reward,sizeof reward,"Score not confirmed");
+    if(mode==SYNC_SAVE && (!ok || status!=200))clear_batch();
     if(!ok){note("Cannot reach server. Check FLOPCUBE_API or start the API.");return;}
     if(status!=200){
         cJSON *err=cJSON_Parse(reply);
@@ -167,6 +267,23 @@ static void poll_request(t_app *a)
     }
     cJSON *r=cJSON_Parse(reply);
     if(!r){note("Invalid response");return;}
+    if(mode==COMMENTS){comments=r;return;}
+    if(mode==WRITE_COMMENT){
+        draft[0]=0;comment_page=0;cJSON_Delete(r);fetch_comments();return;
+    }
+    if(mode==SYNC_SAVE){
+        int count=cJSON_GetArraySize(r);
+        if(save_pos>=saves.count){
+            for(int i=0;i<count && i<500;i++)merge_progress(cJSON_GetArrayItem(r,i));
+            if(count>500)sync_page++;
+        }
+        cJSON_Delete(r);
+        if(save_pos<saves.count || count>500){sync_batch();return;}
+        clear_batch();load_bests();
+        note(sync_failed?"Some saves could not sync":"Progress synced");
+        if(!rows && tab==0)refresh();
+        return;
+    }
     if(mode==PROFILE){cJSON_Delete(profile);profile=r;return;}
     if(mode==FRIEND){cJSON_Delete(r);fetch_profile();return;}
     if(mode==SCORE){
@@ -179,11 +296,17 @@ static void poll_request(t_app *a)
         snprintf(account,sizeof account,"%s",str(r,"name"));
         mod=!strcmp(str(r,"role"),"admin")||!strcmp(str(r,"role"),"mod");
         focus=tab=page=filter=0;query[0]=0;
+        if(return_publish && ready)tab=5;
+        return_publish=0;
+        stats_account(account);
+        cJSON_Delete(rows);rows=NULL;
+        cJSON_Delete(r);start_sync();return;
     }
     if(mode==POST_MAP){ready=0;tab=3;page=filter=0;query[0]=0;}
     cJSON_Delete(r);refresh();
 }
 void community_open(t_app *a){
+    discussion=options=return_publish=0;draft[0]=0;
     a->screen=COMMUNITY;tab=page=filter=focus=0;query[0]=0;refresh();
 }
 void community_restart(void){length=ready=0;reward[0]=0;}
@@ -196,7 +319,96 @@ static int read_map(unsigned char *dst){
     int size=(int)fread(dst,1,sizeof snapshot,f);fclose(f);
     return size<(int)sizeof snapshot?size:0;
 }
+// Cache the same packet that the server replays. A percentage alone
+// cannot prove that the current level was completed.
+int replace_file(const char *from,const char *to);
+
+static const char *prepare_map(const char *file,const t_lvl *l)
+{
+    const char *name=GetFileNameWithoutExt(file);
+    ready=bytes=0;
+    if(!name || !*name || strlen(name)>31 ||
+       strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=strlen(name))
+        return "Use letters, numbers, - or _ in the level name";
+    if(!l || !l->nb_obj || l->nb_obj>8000)
+        return "Verification requires 1 to 8000 objects";
+    if(find_startpos(l))return "Remove StartPos and save before verifying";
+    snprintf(title,sizeof title,"%s",name);
+    snprintf(path,sizeof path,"%s",file);
+    bytes=read_map(snapshot);
+    if(bytes<24 || (snapshot[4]!=5 && snapshot[4]!=6)){
+        bytes=0;
+        return "Save this level again in the editor before verifying";
+    }
+    return NULL;
+}
+
+static int current_map(void)
+{
+    return bytes>0 && read_map(packet+4)==bytes && !memcmp(packet+4,snapshot,bytes);
+}
+
+static int pack_replay(void)
+{
+    if(length<1 || length>(int)sizeof keys || !current_map())return 0;
+    for(int i=0;i<4;i++)packet[i]=(bytes>>(8*i))&255;
+    memcpy(packet+4+bytes,keys,length);
+    return 4+bytes+length;
+}
+
+static int save_replay(int size)
+{
+    char dst[96],tmp[112];
+    MakeDirectory(SAVE_DIR);
+    snprintf(dst,sizeof dst,SAVE_DIR "/verified_%s.run",title);
+    snprintf(tmp,sizeof tmp,"%s.tmp",dst);
+    FILE *f=fopen(tmp,"wb");
+    if(!f)return 0;
+    int ok=fwrite(packet,1,size,f)==(size_t)size;
+    if(fclose(f)!=0)ok=0;
+    if(ok && replace_file(tmp,dst)==0)return 1;
+    remove(tmp);
+    return 0;
+}
+
+static void restore_replay(void)
+{
+    ready=length=0;
+    if(!bytes)return;
+    FILE *f=fopen(TextFormat(SAVE_DIR "/verified_%s.run",title),"rb");
+    if(!f)return;
+    size_t n=fread(packet,1,sizeof packet,f);
+    int ok=!ferror(f);
+    fclose(f);
+    if(!ok || n<=4u+bytes || n>4u+bytes+sizeof keys)return;
+    for(int i=0;i<4;i++)if(packet[i]!=((bytes>>(8*i))&255))return;
+    if(memcmp(packet+4,snapshot,bytes))return;
+    for(size_t i=4u+bytes;i<n;i++)if(packet[i]>1)return;
+    length=(int)n-4-bytes;
+    memcpy(keys,packet+4+bytes,length);
+    ready=1;
+}
+
+int custom_verified(const t_app *a)
+{
+    return a->back==SELECT && a->custom && ready && !strcmp(path,a->lvl_path);
+}
+
 void community_finish(t_app *a){
+    int custom=a->back==SELECT && a->custom;
+    if(a->back==VERIFY || custom){
+        ready=0;
+        if(a->practice || a->assisted || a->noclip || a->startpos ||
+           (custom && (custom_error || strcmp(path,a->lvl_path)))){
+            note("Verification requires normal mode without StartPos");
+            return;
+        }
+        int size=pack_replay();
+        if(!size){note("Check the saved version and 10 minute limit");return;}
+        ready=1;
+        note(save_replay(size)?"Verified! Click Publish to send this version.":"Verified for this session only");
+        return;
+    }
     if(a->back!=VERIFY){
         if(!a->practice && !a->assisted && !a->startpos && *session && card_rating &&
            length>0 && length<=(int)sizeof keys){
@@ -210,17 +422,26 @@ void community_finish(t_app *a){
         }
         return;
     }
-    ready=!a->practice && !a->startpos && length>0 && length<=(int)sizeof keys;
-    note(ready?"Verified! Click Publish to send this version.":"Verification requires normal mode, no StartPos, max 10 min.");
 }
 static void publish(void){
     if(!*session){note("Log in first");return;}
-    if(read_map(packet+4)!=bytes || memcmp(packet+4,snapshot,bytes)){
-        ready=0;note("Level edited. Verify again.");return;
+    int size=ready?pack_replay():0;
+    if(!size){ready=0;note("Level edited. Verify again.");return;}
+    send_request(POST_MAP,TextFormat("/publish/%s",title),packet,size);
+}
+
+void custom_publish(t_app *a)
+{
+    if(!custom_verified(a))return;
+    clear_checkpoints(a);
+    a->screen=COMMUNITY;
+    discussion=options=page=filter=focus=0;query[0]=0;
+    if(*session){tab=5;publish();}
+    else{
+        tab=0;return_publish=1;
+        cJSON_Delete(rows);rows=NULL;
+        note("Log in, then click Publish to send your verified level.");
     }
-    for(int i=0;i<4;i++)packet[i]=(bytes>>(8*i))&255;
-    memcpy(packet+4+bytes,keys,length);
-    send_request(POST_MAP,TextFormat("/publish/%s",title),packet,4+bytes+length);
 }
 #define INK ((Color){20,15,49,255})
 #define PAPER ((Color){255,250,224,255})
@@ -316,17 +537,9 @@ static void local(t_app *a){
         const char *file=files.paths[page*6+i];
         const char *name=GetFileNameWithoutExt(file);
         if(btn(55,235+53*i,580,TextFormat("Verify    %s",name),0)){
-            ready=0;
-            if(strlen(name)>31 || strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=strlen(name)){
-                note("Use letters, numbers, - or _ in level name");break;
-            }
-            snprintf(title,sizeof title,"%s",name);
-            snprintf(path,sizeof path,"%s",file);
-            bytes=read_map(snapshot);
-            t_lvl *l=bytes?load_lvl(path):NULL;
-            if(!l || !l->nb_obj || l->nb_obj>8000 || find_startpos(l) || snapshot[4]!=5){
-                free_lvl(l);note("Save again in editor, remove StartPos, 1-8000 objects");break;
-            }
+            t_lvl *l=load_lvl(file);
+            const char *error=prepare_map(file,l);
+            if(error){free_lvl(l);note(error);break;}
             free_lvl(a->lvl);a->lvl=l;note("");start_play(a,VERIFY);break;
         }
     }
@@ -336,23 +549,90 @@ static void local(t_app *a){
     UnloadDirectoryFiles(files);
 }
 static void act(const char *op){
-    send_request(ACTION,TextFormat("/action/%d/%s?rating=%d",vid,op,rate),"",0);
+    send_request(ACTION,TextFormat("/action/%d/%s?rating=%d&quality=%d",vid,op,rate,quality),"",0);
 }
+static void open_comments(cJSON *r)
+{
+    lid=num(r,"id");
+    discussion=1;comment_page=0;focus=0;draft[0]=0;
+    fetch_comments();
+}
+
+static void comment_panel(void)
+{
+    cJSON *item=cJSON_GetArrayItem(rows,selected);
+    fit(TextFormat("Comments   /   %s",str(item,"title")),58,97,902,32,YELLOW_UI);
+    if(btn(1045,94,175,"Back",0)||IsKeyPressed(KEY_ESCAPE)){
+        discussion=0;focus=0;note("");return;
+    }
+    int count=cJSON_GetArraySize(comments);
+    if(!count)text_draw("No comments yet",485,298,28,PAPER);
+    for(int i=0;i<5 && i<count;i++){
+        cJSON *row=cJSON_GetArrayItem(comments,i);
+        int y=154+77*i;
+        panel((Rectangle){58,y,1160,68},PAPER);
+        fit(str(row,"owner"),76,y+7,880,19,GRAPE_UI);
+        fit(str(row,"body"),76,y+32,1000,21,INK);
+        if((mod || !strcmp(str(row,"owner"),account)) && btn(1094,y+12,110,"Delete",0)){
+            cJSON *body=cJSON_CreateObject();
+            cJSON_AddNumberToObject(body,"delete",num(row,"id"));
+            json_post(WRITE_COMMENT,TextFormat("/comments/%d",lid),body);return;
+        }
+    }
+    if(*session){
+        int c,bytes;
+        while((c=GetCharPressed())>0){
+            if(c<32 || c>255 || (c>=127 && c<161) || GetCodepointCount(draft)>=140)continue;
+            const char *u=CodepointToUTF8(c,&bytes);
+            size_t len=strlen(draft);
+            memcpy(draft+len,u,bytes);draft[len+bytes]=0;
+        }
+        if((IsKeyPressed(KEY_BACKSPACE)||IsKeyPressedRepeat(KEY_BACKSPACE)) && *draft){
+            int n=(int)strlen(draft);
+            do {n--;} while(n && (draft[n]&0xc0)==0x80);
+            draft[n]=0;
+        }
+        panel((Rectangle){58,548,990,56},INK);
+        const char *visible=draft;
+        while(text_width(visible,21)>855){
+            GetCodepointNext(visible,&bytes);visible+=bytes;
+        }
+        text_draw(*draft?visible:"Write a comment...",76,564,21,*draft?WHITE:LIGHTGRAY);
+        text_draw(TextFormat("%d/140",GetCodepointCount(draft)),945,565,18,MINT);
+        if((btn(1066,555,152,"Post",1)||IsKeyPressed(KEY_ENTER)) && *draft){
+            cJSON *body=cJSON_CreateObject();
+            cJSON_AddStringToObject(body,"text",draft);
+            json_post(WRITE_COMMENT,TextFormat("/comments/%d",lid),body);return;
+        }
+    }else text_draw("Log in to comment",58,557,24,WHITE);
+    fit(msg,58,642,740,19,YELLOW_UI);
+    if(comment_page && btn(830,635,150,"Newer",0)){comment_page--;fetch_comments();}
+    if(count>5 && btn(1068,635,150,"Older",0)){comment_page++;fetch_comments();}
+}
+
 static void details(void){
     cJSON *r=cJSON_GetArrayItem(rows,selected);
     if(!r)return;
     vid=num(r,"vid");
     panel((Rectangle){830,205,398,417},INK);
     text_draw(TextFormat("#%d   v%d   by %s",num(r,"id"),num(r,"rev"),str(r,"owner")),848,222,17,WHITE);
-    text_draw(TextFormat("%s    %d likes",str(r,"state"),num(r,"likes")),848,253,20,YELLOW_UI);
+    text_draw(TextFormat("%s   +%d   /   -%d",str(r,"state"),num(r,"likes"),num(r,"dislikes")),848,253,20,YELLOW_UI);
     if(!num(r,"hidden")){
         if(btn(847,290,172,"Play",1))send_request(PLAY_MAP,TextFormat("/play/%d",vid),NULL,0);
         if(btn(1030,290,176,"Download",0))send_request(DOWNLOAD,TextFormat("/play/%d",vid),NULL,0);
-        if(*session && btn(847,342,172,"Like",0))act("like");
-        if(*session && btn(1030,342,176,"Report",0))act("report");
+        if(btn(370,515,250,"Comments",1)){open_comments(r);return;}
+        if(*session && btn(847,340,104,"Like",0))act("like");
+        if(*session && btn(958,340,125,"Dislike",0))act("dislike");
+        if(*session && btn(1090,340,116,"Report",0))act("report");
     }
     if(btn(847,351+35,359,"Creator profile",0)){show_profile(str(r,"owner"));return;}
+    if(num(r,"quality"))
+        text_draw(TextFormat("Quality  %d / 5",num(r,"quality")),80,394,25,MINT);
     if(!mod)return;
+    text_draw(TextFormat("Quality   %d / 5",quality),80,451,25,WHITE);
+    if(btn(293,442,56,"-",0) && quality>1)quality--;
+    if(btn(362,442,56,"+",0) && quality<5)quality++;
+    text_draw(TextFormat("+%d Creator Points",quality>3?quality-2:1),450,451,23,YELLOW_UI);
     text_draw(TextFormat("Difficulty %d/10     Reports %d",rate,num(r,"reports")),848,431,17,WHITE);
     if(btn(847,455,60,"-",0)&&rate>1)rate--;
     if(btn(915,455,60,"+",0)&&rate<10)rate++;
@@ -385,17 +665,46 @@ static void tile(t_app *a,cJSON *r,int i)
     fit(TextFormat("by %s",str(r,"owner")),x+116,y+45,277,19,GRAPE_UI);
     int duration=(num(r,"ticks")+PHYSICS_HZ-1)/PHYSICS_HZ;
     text_draw(TextFormat("%d:%02d",duration/60,duration%60),x+405,y+46,17,INK);
-    text_draw(TextFormat("%d likes",num(r,"likes")),x+478,y+46,17,INK);
+    text_draw(TextFormat("+%d / -%d",num(r,"likes"),num(r,"dislikes")),x+470,y+46,16,INK);
     DrawRectangleRounded((Rectangle){x+115,y+84,367,12},1,6,(Color){213,206,214,255});
     if(bests[i])DrawRectangleRounded((Rectangle){x+115,y+84,367*bests[i]/100.f,12},1,6,GRAPE_UI);
     text_draw(TextFormat("%d%%",bests[i]),x+496,y+76,21,INK);
     DrawRectangleRounded(more,.5f,6,hot(more)?YELLOW_UI:(Color){232,224,214,255});
     for(int k=-1;k<=1;k++)DrawCircle(x+546+11*k,y+24,3,INK);
     if(clicked(box)){
-        selected=i;rate=d?d:5;vid=num(r,"vid");
+        selected=i;rate=d?d:5;quality=num(r,"quality")?num(r,"quality"):3;vid=num(r,"vid");
         if(hot(more)||num(r,"hidden"))options=1;
         else send_request(PLAY_MAP,TextFormat("/play/%d",vid),NULL,0);
     }
+}
+
+static void rankings(void)
+{
+    if(btn(44,157,235,"Flop Points",!creator_board)){
+        creator_board=0;page=0;refresh();return;
+    }
+    if(btn(294,157,235,"Creator Points",creator_board)){
+        creator_board=1;page=0;refresh();return;
+    }
+    text_draw("Flop Points",768,165,21,creator_board?WHITE:YELLOW_UI);
+    text_draw("Creator Points",1010,165,21,creator_board?YELLOW_UI:WHITE);
+    int count=cJSON_GetArraySize(rows);
+    if(!count)text_draw("No players yet",520,360,29,PAPER);
+    for(int i=0;i<6 && i<count;i++){
+        cJSON *row=cJSON_GetArrayItem(rows,i);
+        int y=217+i*70,rank=page*6+i+1;
+        Rectangle r={44,y,1190,57};
+        panel(r,hot(r)?MINT:PAPER);
+        DrawRectangleRounded((Rectangle){54,y+6,108,45},.4,8,rank==1?YELLOW_UI:INK);
+        text_draw(TextFormat("#%d",rank),70,y+13,23,rank==1?INK:WHITE);
+        fit(str(row,"name"),188,y+11,520,27,INK);
+        text_draw(TextFormat("%d",num(row,"fp")),803,y+11,26,creator_board?INK:GRAPE_UI);
+        text_draw(TextFormat("%d",num(row,"cp")),1062,y+11,26,creator_board?GRAPE_UI:INK);
+        if(clicked(r)){show_profile(str(row,"name"));return;}
+    }
+    if(page && btn(858,650,128,"Previous",0)){page--;refresh();return;}
+    text_draw(TextFormat("Page %d",page+1),1006,660,22,WHITE);
+    if(count>6 && btn(1115,650,121,"Next",0)){page++;refresh();}
 }
 
 void community_screen(t_app *a){
@@ -410,6 +719,7 @@ void community_screen(t_app *a){
         }
         return;
     }
+    if(discussion){comment_panel();return;}
     if(options){
         cJSON *r=cJSON_GetArrayItem(rows,selected);
         DrawRectangle(0,76,1280,644,Fade(INK,.66));
@@ -427,20 +737,27 @@ void community_screen(t_app *a){
         if(btn(860,15,163,"Log in",1)){auth("login");return;}
         if(btn(1040,15,190,"Register",0)){auth("register");return;}
     }else{
+        if(btn(305,15,209,"Import local",0)){
+            clear_batch();sync_page=sync_failed=0;
+            saves=LoadDirectoryFilesEx(SAVE_DIR,".sav",false);
+            sync_batch();return;
+        }
+        if(btn(530,15,208,"Sync progress",0)){start_sync();return;}
         if(btn(757,15,300,account,tab==8)){show_profile(account);return;}
         if(btn(1075,15,155,"Log out",0)){
+            stats_account(NULL);
             account[0]=session[0]=0;mod=ready=0;community_open(a);return;
         }
     }
-    int order[]={0,1,2,7,3,5,6,8,4};
-    int count=*session?8+mod:5, w=1200/count,slot=0;
-    for(int j=0;j<9;j++){
+    int order[]={0,1,2,10,7,3,5,6,8,4};
+    int count=*session?9+mod:6, w=1200/count,slot=0;
+    for(int j=0;j<10;j++){
         int i=order[j];
         if((i==4&&!mod)||((i==3||i==5||i==7)&&!*session))continue;
         if(btn(44+w*slot++,91,w-12,labels[i],i==tab)){
             tab=i;page=filter=focus=0;query[0]=0;note("");
             if(tab==8)show_profile(account);
-            else if(tab<5||tab==7)refresh();
+            else if(tab<5||tab==7||tab==10)refresh();
             return;
         }
     }
@@ -449,6 +766,7 @@ void community_screen(t_app *a){
         a->screen=MENU;memset(password,0,sizeof password);return;
     }
     fit(msg,202,662,686,19,YELLOW_UI);
+    if(tab==10){rankings();return;}
     if(tab==8){profile_panel();return;}
     if(tab==6){offline(a);return;}
     if(tab==5){local(a);return;}
@@ -523,6 +841,10 @@ static int seconds;
 void open_card(t_app *a,t_screen back,int online)
 {
     online_card=online;
+    if(back==SELECT && a->custom){
+        custom_error=prepare_map(a->lvl_path,a->lvl);
+        if(!custom_error)restore_replay();
+    }
     card_best=stats_load(a->lvl_path,a->lvl).best;
     a->back=back;a->screen=CARD;a->noclip=0;
     cJSON *r=online?cJSON_GetArrayItem(rows,selected):NULL;
@@ -563,9 +885,22 @@ void level_card(t_app *a)
             TextFormat("+%d",a->noclip?0:card_rating);
         text_draw(v,x-text_width(v,31)/2,354,31,i==2?YELLOW_UI:WHITE);
     }
-    centered(a->noclip?"Training only   /   No records or points":!card_rating?"No points for this level":
+    if(a->back==SELECT && a->custom){
+        const char *hint=custom_error?custom_error:custom_verified(a)?"Verified replay saved":
+            a->noclip?"Noclip cannot verify a level":"Finish in normal mode to verify this saved version";
+        centered(hint,442,21,custom_error?ROSE:custom_verified(a)?MINT:SKYBLUE);
+        if(!custom_error && btn(470,589,294,custom_verified(a)?(*session?"Publish":"Log in to publish"):"Verify",1)){
+            if(custom_verified(a))custom_publish(a);
+            else {a->noclip=0;start_play(a,SELECT);}
+            return;
+        }
+    }
+    else centered(a->noclip?"Training only   /   No records or points":!card_rating?"No points for this level":
         *session?"First verified clear only":"Log in before playing to earn points",442,21,SKYBLUE);
     centered(TextFormat("Best   %d%%",card_best),480,22,PAPER);
+    if(r && btn(470,589,294,"Comments",0)){
+        a->screen=COMMUNITY;open_comments(r);return;
+    }
     if(btn(265,522,185,"Back",0)||IsKeyPressed(KEY_ESCAPE)){a->screen=a->back;return;}
     if(btn(470,522,294,a->noclip?"Noclip ON":"Noclip OFF",a->noclip))a->noclip=!a->noclip;
     if(gd_button((Rectangle){784,508,230,72},"PLAY",34,1))start_play(a,a->back);

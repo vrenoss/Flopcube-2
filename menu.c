@@ -172,6 +172,7 @@ static void open_editor(t_app *app)
         return ;
     }
     app->scroll = 0;
+    app->editing=app->dragging=app->free_move=app->precision=0;
     app->tool = OBJ_BLOCK1;
     app->rot = 0;
     app->painting = 0;

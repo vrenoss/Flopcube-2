@@ -16,7 +16,7 @@ void mode_band(t_mode mode, double center_y, double size,
     int rows = band_rows(mode);
     double bottom = floor((GROUND_Y - center_y) / size - rows / 2.0 + 0.5);
 
-    if (mode == MODE_CUBE)
+    if (ground_mode(mode))
     {
         *floor_y = GROUND_Y;
         *ceil_y = NO_CEILING;
@@ -38,6 +38,7 @@ void set_mode(t_player *p, t_mode mode, double center_y)
         p->trail_len = 0;
     }
     p->slope = 0;
+    p->sustain = p->thrust = 0;
     p->mode = mode;
     p->on_ground = 0;
     mode_band(mode, center_y, p->base_size, &p->floor_y, &p->ceil_y);
@@ -139,6 +140,30 @@ void update_physics(t_player *p)
     }
     else
     {
+        if (p->mode == MODE_CUBE && p->sustain)
+        {
+            // A held jump gains a small extra height over its first 1/30 s.
+            if (!p->held || p->vy*p->grav>=0) p->sustain=0;
+            else {
+                double height=screen_pos_y(p->mini?135.83:213.33);
+                double extra=screen_pos_y(p->mini?7.67:9.97);
+                double v=sqrt(2*g*height);
+                double k=v-g*(PHYSICS_HZ/30)*STEP/2;
+                double dv=sqrt(k*k+2*g*extra)-k;
+                g-=dv/((PHYSICS_HZ/30)*STEP);
+                p->sustain--;
+            }
+        }
+        if (p->mode == MODE_ROBOT && p->thrust)
+        {
+            if (!p->held || p->vy * p->grav >= 0)
+                p->thrust = 0;
+            else
+            {
+                --p->thrust;
+                g = 0;
+            }
+        }
         if (p->mode == MODE_BALL)
             g *= BALL_GRAVITY;
         p->y += p->vy * STEP + p->grav * g * STEP * STEP / 2;
@@ -154,7 +179,7 @@ void update_rotation(t_player *p)
     double vx = screen_pos_x(p->speed) / 60.0;
 
     p->prev_angle = p->angle;
-    if (p->mode == MODE_UFO)
+    if (p->mode == MODE_ROBOT || p->mode == MODE_UFO)
     {
         p->angle = 0;
         return ;

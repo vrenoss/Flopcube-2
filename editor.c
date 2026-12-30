@@ -10,7 +10,7 @@ static Vector2 mouse_world(t_app *app)
     Vector2 m = GetMousePosition();
 
     return (Vector2){app->scroll + m.x / app->edit_zoom,
-        GROUND_Y - app->scroll_y + (m.y - GROUND_Y) / app->edit_zoom};
+        GROUND_Y - app->scroll_y + (m.y - TOOLBAR_Y) / app->edit_zoom};
 }
 
 // vrai si la souris est sur la grille, pas sur les boutons ni la barre
@@ -21,7 +21,7 @@ static int mouse_on_grid(void)
     // le bouton d'ecoute flotte sur la grille
     if (CheckCollisionPointRec(GetMousePosition(), LISTEN_BTN))
         return (0);
-    return (y >= 70 && y < GROUND_Y);
+    return (y >= 70 && y < TOOLBAR_Y);
 }
 
 static int count_selected(t_lvl *lvl)
@@ -193,7 +193,7 @@ static void move_view(t_app *app)
         // le point sous la souris reste en place
         app->scroll = under.x - m.x / app->edit_zoom;
         app->scroll_y = GROUND_Y - under.y
-            + (m.y - GROUND_Y) / app->edit_zoom;
+            + (m.y - TOOLBAR_Y) / app->edit_zoom;
     }
     else if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT))
         app->scroll -= wheel * screen_pos_x(100);
@@ -280,7 +280,8 @@ static void draw_bands(t_app *app)
 
         if (kind <= KIND_PORTAL_CUBE || kind > KIND_PORTAL_UFO)
             continue ;
-        mode_band(MODE_CUBE + (kind - KIND_PORTAL_CUBE), o->y - b / 2, b,
+        Rectangle portal=object_bounds(o);
+        mode_band(MODE_CUBE + (kind - KIND_PORTAL_CUBE), portal.y+portal.height/2, b,
             &low, &high);
         DrawRectangle(o->x, low, 12 * b, 3, Fade(YELLOW_UI, 0.7f));
         DrawRectangle(o->x, high, 12 * b, 3, Fade(YELLOW_UI, 0.7f));
@@ -306,17 +307,25 @@ static void ghost(t_app *app);
 
 static void draw_level(t_app *app)
 {
-    Camera2D camera = {.offset = {0, GROUND_Y},
+    Camera2D camera = {.offset = {0, TOOLBAR_Y},
         .target = {app->scroll, GROUND_Y - app->scroll_y}, .zoom = app->edit_zoom};
 
     BeginMode2D(camera);
     draw_grid(app);
     draw_bands(app);
-    draw_objs(app->lvl, &app->assets, 0);
+    draw_visible(app->lvl,&app->assets,app->scroll,SCREEN_X/app->edit_zoom);
     for (size_t i = 0; i < app->lvl->nb_obj; i++)
     {
         t_obj *o = app->lvl->objs[i];
 
+        if (o->type == OBJ_COLOR)
+        {
+            DrawRectangleRec(object_bounds(o), BLACK);
+            DrawRectangleRec((Rectangle){o->x+o->w*.07,o->y+o->w*.07,o->w*.86,o->w*.86},o->color);
+            DrawLineEx((Vector2){o->x,o->y},(Vector2){o->x,GROUND_Y},2,o->color);
+            DrawCircle(o->x+o->w*.5,o->y+o->w*.5,o->w*.23,BLACK);
+            DrawCircle(o->x+o->w*.5,o->y+o->w*.5,o->w*.15,WHITE);
+        }
         if (o->type == OBJ_STARTPOS)
             draw_obj(o->type, o->rot, o->x, o->y, o->w, &app->assets);
     }
@@ -329,7 +338,7 @@ static void draw_level(t_app *app)
         if (o->selected)
             DrawRectangleLinesEx(object_bounds(o), 4, ORANGE);
     }
-    ghost(app);
+    if (!app->editing) ghost(app);
     if (app->selecting)
     {
         Rectangle r = zone(app->select_start, mouse_world(app));
@@ -339,7 +348,7 @@ static void draw_level(t_app *app)
     }
     EndMode2D();
     // le sol, par-dessus la grille
-    DrawRectangle(0, GROUND_Y, SCREEN_X, SCREEN_Y - GROUND_Y, YELLOW_UI);
+    DrawRectangle(0, TOOLBAR_Y, SCREEN_X, SCREEN_Y - TOOLBAR_Y, YELLOW_UI);
 }
 
 // apercu transparent de l'objet dans la case visee
@@ -497,6 +506,114 @@ static void playhead(t_app *app)
         sx + 12, 80, 26, YELLOW_UI);
 }
 
+// Scale around the bottom left so objects on the floor stay grounded.
+static void scale_selection(t_lvl *lvl, int delta)
+{
+    double b = screen_pos_x(100);
+    for (size_t i=0; i<lvl->nb_obj; ++i)
+    {
+        t_obj *o = lvl->objs[i];
+        if (!o->selected) continue;
+        int q = lround(4*o->w/b) + delta;
+        if (q < 1 || q > 8) continue;
+        o->y += o->w - b*q/4;
+        o->w = o->h = b*q/4;
+    }
+}
+
+static double move_step(t_app *a)
+{
+    static const double values[]={1,.25,.1,.025};
+    return values[a->precision];
+}
+
+static void toolbar(t_app *a)
+{
+    t_lvl *l=a->lvl;
+    DrawRectangle(0,TOOLBAR_Y,SCREEN_X,SCREEN_Y-TOOLBAR_Y,YELLOW_UI);
+    DrawRectangle(0,TOOLBAR_Y,SCREEN_X,54,DARK_BG);
+    if(gd_button((Rectangle){16,540,146,40},"Build",23,!a->editing)){
+        clear_selection(l);
+        a->editing=a->selecting=a->dragging=a->painting=0;
+    }
+    if(gd_button((Rectangle){171,540,146,40},"Edit",23,a->editing)){
+        a->editing=1;
+        a->painting=0;
+    }
+    int n=count_selected(l);
+    text_draw(TextFormat("%d selected    /    %d objects",n,(int)l->nb_obj),343,548,20,WHITE);
+    text_draw(a->editing?"Shift: add to selection     R: rotate":"Shift + drag to edit a selection",788,547,20,YELLOW_UI);
+    if(!a->editing){palette(a);return;}
+    if(gd_button((Rectangle){16,594,148,46},"Select",20,!a->free_move))a->free_move=0;
+    if(gd_button((Rectangle){171,594,148,46},"Free move",20,a->free_move))a->free_move=1;
+    if(gd_button((Rectangle){16,650,148,46},"Select all",20,0))select_all(l);
+    if(gd_button((Rectangle){171,650,148,46},"Clear",20,0))clear_selection(l);
+    if(gd_button((Rectangle){336,594,162,46},TextFormat("Step  %g",move_step(a)),20,0))
+        a->precision=(a->precision+1)%4;
+    if(gd_button((Rectangle){336,650,162,46},"Rotate 90",20,0) && n)rotate_selection(l,1);
+    const char *names[]={"Left","Right","Up","Down"};
+    int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
+    for(int k=0;k<4;k++)
+        if(gd_button((Rectangle){514+k%2*104,594+k/2*56,98,46},names[k],20,0))
+            move_selection(l,move_step(a)*dx[k],move_step(a)*dy[k]);
+    int q=0,colors=0;
+    for(size_t i=0;i<l->nb_obj;i++){
+        t_obj *o=l->objs[i];
+        if(!o->selected)continue;
+        int size=lround(o->w*4/screen_pos_x(100));
+        q=q && q!=size ? -1 : size;
+        colors |= o->type==OBJ_COLOR;
+    }
+    if(gd_button((Rectangle){736,594,55,46},"-",25,0))scale_selection(l,-1);
+    text_draw(!q?"Size":q<0?"Mixed":TextFormat("x%.2f",q*.25),801,606,20,BLACK);
+    if(gd_button((Rectangle){885,594,55,46},"+",25,0))scale_selection(l,1);
+    if(colors && gd_button((Rectangle){736,650,204,46},"BG color",20,0)){
+        a->level_menu=2;
+        a->painting=a->preview=0;
+    }
+    if(gd_button((Rectangle){1110,650,148,46},"Delete",20,0))delete_selection(l);
+}
+
+static void begin_drag(t_app *a)
+{
+    Vector2 m=mouse_world(a);
+    Rectangle point={m.x,m.y,.01f,.01f};
+    for(size_t i=a->lvl->nb_obj;i-->0;){
+        t_obj *o=a->lvl->objs[i];
+        if(!object_hit(o,point))continue;
+        if(!o->selected){clear_selection(a->lvl);o->selected=1;}
+        a->dragging=1;
+        a->drag_anchor=m;
+        return;
+    }
+    clear_selection(a->lvl);
+}
+
+static void drag_selection(t_app *a)
+{
+    if(!IsMouseButtonDown(MOUSE_BUTTON_LEFT)){
+        a->dragging=0;
+        if(!IsMouseButtonReleased(MOUSE_BUTTON_LEFT))return;
+    }
+    if(!mouse_on_grid())return;
+    Vector2 m=mouse_world(a);
+    double unit=screen_pos_x(100)/40;
+    double x=round((m.x-a->drag_anchor.x)/unit);
+    double y=round((m.y-a->drag_anchor.y)/unit);
+    if(x || y){
+        // Clamp each axis independently so dragging along the floor works.
+        for(size_t i=0;i<a->lvl->nb_obj;i++){
+            t_obj *o=a->lvl->objs[i];
+            if(!o->selected)continue;
+            x=fmax(x,ceil(-o->x/unit-.0001));
+            y=fmin(y,floor((GROUND_Y-o->y-o->h)/unit+.0001));
+        }
+        move_selection(a->lvl,x/40,y/40);
+        a->drag_anchor.x+=x*unit;
+        a->drag_anchor.y+=y*unit;
+    }
+}
+
 void editor_screen(t_app *app)
 {
     int shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
@@ -545,7 +662,8 @@ void editor_screen(t_app *app)
     if (gd_button(LISTEN_BTN, app->preview ? "Stop" : "Listen", 26,
             app->preview) || IsKeyPressed(KEY_P))
         toggle_preview(app);
-    palette(app);
+    toolbar(app);
+    selected=count_selected(app->lvl);
     DrawRectangle(0, 0, SCREEN_X, 70, Fade(BLACK, 0.6f));
     level_options(app);
     if (app->level_menu)
@@ -566,10 +684,10 @@ void editor_screen(t_app *app)
             app->rot = obj_rotate(app->rot, turn);
     }
     int mirror = 0;
-    if (IsKeyPressed(KEY_F) || gd_button((Rectangle){790, GROUND_Y + 54, 142, 40},
+    if (IsKeyPressed(KEY_F) || gd_button((Rectangle){app->editing?956:790, app->editing?594:642, 142, 44},
             "Flip X (F)", 20, !selected && (app->rot & OBJ_FLIP_X)))
         mirror ^= OBJ_FLIP_X;
-    if (IsKeyPressed(KEY_G) || gd_button((Rectangle){940, GROUND_Y + 54, 142, 40},
+    if (IsKeyPressed(KEY_G) || gd_button((Rectangle){app->editing?1110:940, app->editing?594:642, 142, 44},
             "Flip Y (G)", 20, !selected && (app->rot & OBJ_FLIP_Y)))
         mirror ^= OBJ_FLIP_Y;
     if (mirror)
@@ -587,7 +705,7 @@ void editor_screen(t_app *app)
     if (!ctrl)
     {
         // 1 case, ou 0,1 case avec Maj
-        double step = shift ? 0.1 : 1.0;
+        double step = shift ? 0.1 : app->editing ? move_step(app) : 1.0;
 
         move_selection(app->lvl,
             step * (action_repeat(ACT_RIGHT) - action_repeat(ACT_LEFT)),
@@ -648,8 +766,12 @@ void editor_screen(t_app *app)
     draw_celebration(app);
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse_on_grid())
     {
-        if (shift)
+        if (app->editing && app->free_move && !shift)
+            begin_drag(app);
+        else if (shift || app->editing)
         {
+            if (!shift) clear_selection(app->lvl);
+            app->editing = 1;
             app->selecting = 1;
             app->select_start = mouse_world(app);
             app->painting = 0;
@@ -663,13 +785,16 @@ void editor_screen(t_app *app)
         else
             app->painting = 1;
     }
-    if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+    if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && mouse_on_grid() && !app->editing)
         app->painting = 1;
+    if (!IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && !IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+        app->painting = 0;
+    if (app->dragging) drag_selection(app);
     if (app->selecting)
         select_objs(app);
-    else if (app->painting && IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+    else if (!app->editing && app->painting && IsMouseButtonDown(MOUSE_BUTTON_LEFT))
         paint(app, 0);
-    else if (app->painting && IsMouseButtonDown(MOUSE_BUTTON_RIGHT))
+    else if (!app->editing && app->painting && IsMouseButtonDown(MOUSE_BUTTON_RIGHT))
         paint(app, 1);
     history_update(app);
     if (test || action_pressed(ACT_TEST))

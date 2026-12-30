@@ -2,6 +2,7 @@
 #include "raylib.h"
 #include "screen.h"
 #include <stdlib.h>
+#include <math.h>
 
 void add_obj(t_obj *obj, t_lvl *lvl)
 {
@@ -40,12 +41,40 @@ t_lvl *create_lvl(char *name)
     return lvl;
 }
 
+// Position-based so practice checkpoints and StartPos restore the right tint.
+Color level_color(const t_lvl *lvl, double x)
+{
+    double last = -1;
+    Color color = lvl->bg;
+    for (size_t i=0; i<lvl->nb_obj; ++i)
+    {
+        const t_obj *o = lvl->objs[i];
+        if (o->type == OBJ_COLOR && o->x <= x && o->x >= last)
+        {
+            color = o->color;
+            last = o->x;
+        }
+    }
+    return color;
+}
+
+void draw_visible(t_lvl *lvl,t_assets *assets,double left,double width)
+{
+    for(size_t i=0;i<lvl->nb_obj;i++)
+    {
+        const t_obj *o=lvl->objs[i];
+        if(o->type==OBJ_STARTPOS || o->type==OBJ_COLOR ||
+           o->x+3*o->w<left || o->x-2*o->w>left+width) continue;
+        draw_obj(o->type,o->rot,o->x,o->y,o->w,assets);
+    }
+}
+
 void draw_objs(t_lvl *lvl, t_assets *assets, double camera)
 {
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
         t_obj *o = lvl->objs[i];
-        if (o->type != OBJ_STARTPOS)    // visible seulement dans l'editeur
+        if (o->type != OBJ_STARTPOS && o->type != OBJ_COLOR)    // visible seulement dans l'editeur
             draw_obj(o->type, o->rot, o->x - camera, o->y, o->w, assets);
     }
 }
@@ -61,6 +90,10 @@ unsigned long long lvl_hash(const t_lvl *lvl)
         long values[4] = {(long)(o->x * 10), (long)(o->y * 10),
             o->type, o->rot};
 
+        if (o->type == OBJ_COLOR)
+            hash = (hash ^ ColorToInt(o->color)) * 1099511628211ULL;
+        if (fabs(o->w - screen_pos_x(100)) > .01)
+            hash = (hash ^ lround(o->w * 4 / screen_pos_x(100))) * 1099511628211ULL;
         for (int k = 0; k < 4; k++)
             hash = (hash ^ (unsigned long long)values[k]) * 1099511628211ULL;
     }

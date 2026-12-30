@@ -17,7 +17,7 @@ static void update_goal(t_app *app, double player_y)
 {
     t_player *p = app->player;
 
-    if (p->mode != MODE_CUBE)
+    if (!ground_mode(p->mode))
     {
         app->cam_goal = (p->floor_y + p->ceil_y) / 2 - SCREEN_Y / 2.0
             + GROUND_Y;
@@ -53,13 +53,12 @@ Camera2D play_camera(t_app *app, double player_x, double player_y, double dt)
 }
 
 // decor du fond, qui defile plus lentement que le niveau
-void draw_background(t_app *app, double player_x)
+void draw_background(t_app *app, double player_x, Color color)
 {
     Texture2D bg = app->assets.bg;
 
     if (bg.id)
     {
-        Color color = app->lvl->bg;
         // couleur par defaut : l'image reste telle quelle
         Color tint = ColorToInt(color) == ColorToInt(BG_DEFAULT) ? WHITE : color;
 
@@ -112,12 +111,12 @@ void draw_bounds(t_app *app, double player_x)
     t_player *p = app->player;
     double left = player_x - SCREEN_X;
     double tile = screen_pos_x(200);
-    double floor_y = p->mode == MODE_CUBE ? GROUND_Y : p->floor_y;
+    double floor_y = ground_mode(p->mode) ? GROUND_Y : p->floor_y;
 
     if (app->assets.ground.id)
     {
         tile_ground(app->assets.ground, left, floor_y, 1);
-        if (p->mode != MODE_CUBE)
+        if (!ground_mode(p->mode))
             tile_ground(app->assets.ground, left, p->ceil_y, -1);
         return ;
     }
@@ -125,7 +124,7 @@ void draw_bounds(t_app *app, double player_x)
     for (double x = floor(left / tile) * tile; x < left + 3 * SCREEN_X; x += tile)
         DrawRectangle(x, floor_y, 4, SCREEN_Y, YELLOW_HOVER);
     DrawRectangle(left, floor_y, 3 * SCREEN_X, 3, RAYWHITE);
-    if (p->mode == MODE_CUBE)
+    if (ground_mode(p->mode))
         return ;
     DrawRectangle(left, p->ceil_y - SCREEN_Y, 3 * SCREEN_X, SCREEN_Y,
         YELLOW_UI);

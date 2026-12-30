@@ -47,6 +47,8 @@ typedef struct s_app
     double      scroll_y;       // hauteur de la vue de l'editeur
     t_type      tool;
     int         rot;            // orientation de l'objet a poser (rotation et miroirs)
+    int         editing, free_move, dragging, precision;
+    Vector2     drag_anchor;
     int         painting;
     float       edit_zoom;      // zoom de l'editeur
     int         selecting;      // Maj + glisser en cours
@@ -94,7 +96,7 @@ void    start_play(t_app *app, t_screen back);
 void    reset_camera(t_app *app);
 void    snap_camera(t_app *app);
 Camera2D play_camera(t_app *app, double player_x, double player_y, double dt);
-void    draw_background(t_app *app, double player_x);
+void    draw_background(t_app *app, double player_x, Color color);
 void    draw_bounds(t_app *app, double player_x);
 
 #endif

@@ -26,11 +26,13 @@ int main(void)
     extern void use_executable_folder(void);
     use_executable_folder();
 #endif
+    SetConfigFlags(FLAG_VSYNC_HINT);
     InitWindow(SCREEN_X, SCREEN_Y, "Flopcube");
     load_font();
     InitAudioDevice();
     SetExitKey(KEY_NULL); // ECHAP sert a revenir en arriere
-    SetTargetFPS(720);
+    int vsync = 1;
+    SetTargetFPS(0);
 
     static t_app app = {.screen = MENU, .message = ""};
     // le jeu est dessine en 1280x720, puis agrandi a la taille de la fenetre
@@ -58,6 +60,13 @@ int main(void)
         if (!keys_capturing() && action_pressed(ACT_FULLSCREEN))
             ToggleBorderlessWindowed();
 
+        if (!keys_capturing() && IsKeyPressed(KEY_F10))
+        {
+            vsync = !vsync;
+            if (vsync) SetWindowState(FLAG_VSYNC_HINT);
+            else ClearWindowState(FLAG_VSYNC_HINT);
+            SetTargetFPS(vsync ? 0 : 720);
+        }
         // meme echelle en x et en y pour ne pas deformer l'image
         float sx = (float)GetScreenWidth() / SCREEN_X;
         float sy = (float)GetScreenHeight() / SCREEN_Y;

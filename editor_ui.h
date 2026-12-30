@@ -2,6 +2,7 @@
 #define EDITOR_UI_H
 
 #include "app.h"
+#define TOOLBAR_Y 532
 
 int     gd_button(Rectangle r, const char *label, int size, int active);
 void    palette(t_app *app);

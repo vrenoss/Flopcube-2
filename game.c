@@ -256,6 +256,14 @@ static void pause_menu(t_app *app)
     else
         centered(app->back == VERIFY ? "Verification run - quit to return to Publish" : app->back == COMMUNITY ? "Community level" : "Testing from the editor: nothing is saved",
             170, 24, RAYWHITE);
+    if (app->done && custom_verified(app))
+    {
+        centered("Verified! Server checks the replay on publication.",204,18,GREEN);
+        if (menu_button(app,386,"Publish level")){
+            custom_publish(app);
+            return;
+        }
+    }
     if (menu_button(app, 230, app->done ? "Play again" : "Resume"))
     {
         if (app->done)
@@ -325,7 +333,14 @@ void play_screen(t_app *app)
         set_pause(app, !app->paused);
     if (!app->paused && !app->done)
     {
-        if (app->practice && !p->dead && action_pressed(ACT_CHECKPOINT))
+        if (action_pressed(ACT_RESPAWN))
+        {
+            app->new_best = 0;
+            app->accumulator = 0;
+            respawn(app);
+            frame_time = 0;
+        }
+        else if (app->practice && !p->dead && action_pressed(ACT_CHECKPOINT))
             place_checkpoint(app);
         if (app->practice && app->nb_cps && action_pressed(ACT_UNCHECKPOINT))
             free(app->cps[--app->nb_cps].used);
@@ -341,17 +356,18 @@ void play_screen(t_app *app)
     }
     if (action_pressed(ACT_HITBOX))
         app->hitboxes = !app->hitboxes;
-    double alpha = app->accumulator / PHYSICS_DT;
+    double alpha = app->done ? 1 : app->accumulator / PHYSICS_DT;
     double player_x = p->prev_x + (p->x - p->prev_x) * alpha;
     double player_y = p->prev_y + (p->y - p->prev_y) * alpha;
     Camera2D camera = play_camera(app, player_x, player_y,
             app->paused ? 0 : frame_time);
 
-    DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, app->lvl->bg);
-    draw_background(app, player_x);
+    Color tint=level_color(app->lvl,player_x+p->size/2);
+    DrawRectangle(0,0,SCREEN_X,SCREEN_Y,tint);
+    draw_background(app,player_x,tint);
     BeginMode2D(camera);
     draw_bounds(app, player_x);
-    draw_objs(app->lvl, &app->assets, 0);
+    draw_visible(app->lvl, &app->assets, player_x-PLAYER_SCREEN_X, SCREEN_X);
     draw_checkpoints(app);
     fx_draw();
     if (!p->dead)

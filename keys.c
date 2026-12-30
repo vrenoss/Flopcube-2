@@ -25,6 +25,7 @@ static const t_bind g_binds[ACT_COUNT] = {
     [ACT_SAVE] = {"Save", EDIT, {KEY_F5}},
     [ACT_HITBOX] = {"Hitbox", ALL, {KEY_H}},
     [ACT_TEST] = {"Test level", EDIT, {KEY_ENTER}},
+    [ACT_RESPAWN] = {"Respawn", GAME, {KEY_R}},
     [ACT_NOCLIP] = {"Noclip", GAME, {KEY_N}},
     [ACT_JUMP] = {"Jump", GAME, {KEY_SPACE}},
     [ACT_FULLSCREEN] = {"Fullscreen", ALL, {KEY_F11}},
@@ -105,7 +106,7 @@ static void save_keys(void)
 // Echap, Maj, Ctrl et 1 a 9 ont deja un role fixe
 static int reserved(int key)
 {
-    return (key == KEY_ESCAPE || key == KEY_LEFT_SHIFT
+    return (key == KEY_F10 || key == KEY_ESCAPE || key == KEY_LEFT_SHIFT
         || key == KEY_RIGHT_SHIFT || key == KEY_LEFT_CONTROL
         || key == KEY_RIGHT_CONTROL || (key >= KEY_ONE && key <= KEY_NINE));
 }
@@ -148,12 +149,13 @@ void keys_screen(t_app *app)
 {
     Vector2 mouse = GetMousePosition();
 
+    text_draw(IsWindowState(FLAG_VSYNC_HINT)?"F10: VSync ON":"F10: 720 FPS",25,25,20,YELLOW_UI);
     text_draw("OPTIONS", 540, 20, 40, YELLOW_UI);
     text_draw("click: change   right click: clear   "
         "(AZERTY keyboard : W = Z, A = Q)", 320, 68, 18, GRAY);
     for (int a = 0; a < ACT_COUNT; a++)
     {
-        int y = 94 + a * 33;
+        int y = 94 + a * 31;
 
         text_draw(g_binds[a].label, 250, y + 5, 20, RAYWHITE);
         for (int i = 0; i < SLOTS; i++)

@@ -13,6 +13,8 @@ typedef struct s_stats
     unsigned long long  hash;       // objets du niveau quand le record a ete fait
 } t_stats;
 
+void stats_account(const char *name);
+const char *stats_folder(void);
 t_stats stats_read(const char *lvl_path);
 t_stats stats_load(const char *lvl_path, const t_lvl *lvl);
 void    stats_save(const char *lvl_path, const t_stats *stats);

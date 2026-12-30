@@ -9,7 +9,7 @@
 #define FIELD (Rectangle){600, 250, 200, 56}
 
 // roue des couleurs (teinte = angle, saturation = rayon) et luminosite
-static void color_picker(t_lvl *lvl)
+static int color_picker(t_lvl *lvl)
 {
     static Texture2D wheel;
     static int drag;    // 1 : roue, 2 : luminosite
@@ -66,7 +66,11 @@ static void color_picker(t_lvl *lvl)
     DrawRectangle(150, 490, 120, 50, lvl->bg);
     DrawRectangleLines(150, 490, 120, 50, RAYWHITE);
     if (gd_button((Rectangle){290, 490, 140, 50}, "Default", 22, 0))
+    {
         lvl->bg = BG_DEFAULT;
+        return 1;
+    }
+    return drag != 0;
 }
 
 static void set_offset(t_lvl *lvl, double value)
@@ -124,11 +128,33 @@ static int offset_field(t_lvl *lvl)
 
 void level_menu(t_app *app)
 {
-    static const char *speeds[] = {"1x", "2x", "3x"};
-    static const char *modes[] = {"Cube", "Ship", "Ball", "Wave", "UFO"};
+    static const char *speeds[] = {"1x", "2x", "3x", "0.5x"};
+    static const char *modes[] = {"Cube", "Ship", "Ball", "Wave", "UFO", "Robot"};
     t_lvl *lvl = app->lvl;
 
     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.75f));
+    if (app->level_menu==2)
+    {
+        t_lvl picker = {0};
+        int found=0, changed=0;
+        text_draw("Background trigger",145,60,32,YELLOW_UI);
+        for (size_t i=0;i<lvl->nb_obj;i++)
+        {
+            t_obj *o=lvl->objs[i];
+            if (!o->selected || o->type!=OBJ_COLOR) continue;
+            if (!found)
+            {
+                picker.bg=o->color;
+                changed=color_picker(&picker);
+                found=1;
+            }
+            if (changed)
+                o->color=picker.bg;
+        }
+        if (gd_button((Rectangle){490,610,300,60},"Done",30,0) || IsKeyPressed(KEY_ESCAPE))
+            app->level_menu=0;
+        return;
+    }
     text_draw("Level settings", 490, 30, 46, YELLOW_UI);
     text_draw("Background color", 165, 90, 26, RAYWHITE);
     color_picker(lvl);
@@ -139,13 +165,13 @@ void level_menu(t_app *app)
     text_draw("Music starts at (seconds)", 600, 215, 26, RAYWHITE);
     offset_field(lvl);
     text_draw("Starting speed", 600, 340, 26, RAYWHITE);
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 4; i++)
         if (gd_button((Rectangle){600 + i * 114, 375, 104, 50}, speeds[i], 24,
                 lvl->start_speed == i))
             lvl->start_speed = i;
     text_draw("Starting gamemode", 600, 455, 26, RAYWHITE);
-    for (int i = 0; i < 5; i++)
-        if (gd_button((Rectangle){600 + i * 114, 490, 104, 50}, modes[i], 24,
+    for (int i = 0; i < 6; i++)
+        if (gd_button((Rectangle){600 + i * 97, 490, 91, 50}, modes[i], 24,
                 lvl->start_mode == i))
             lvl->start_mode = i;
     if (gd_button((Rectangle){490, 610, 300, 60}, "Done", 30, 0)

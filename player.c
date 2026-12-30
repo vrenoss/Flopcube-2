@@ -22,6 +22,7 @@ t_player *create_player(double x, double y, double size)
     player->on_ground = 0;
     player->dead = 0;
     player->grav = 1;
+    player->sustain = player->thrust = 0;
     player->held = 0;
     player->buffer = 0;
     player->speed = SPEED_1;
@@ -83,6 +84,19 @@ void    draw_player(t_player *p, t_assets *assets, double alpha)
     float s = p->size;
     Vector2 c = {x + s / 2, y + s / 2};
 
+    if (p->mode == MODE_ROBOT)
+    {
+        float nozzle = x - .09f*s, base = c.y + p->grav*.29f*s;
+        DrawRectangle(x-.24*s,c.y-.32*s,.36*s,.64*s,BLACK);
+        DrawRectangle(x-.18*s,c.y-.26*s,.24*s,.52*s,DARKGRAY);
+        DrawRectangle(x-.21*s,c.y-.09*s,.27*s,.18*s,SKYBLUE);
+        if (p->thrust && p->held)
+        {
+            float jet = p->grav*s*(.68f+.11f*sinf(p->x*.22f));
+            DrawLineEx((Vector2){nozzle,base},(Vector2){nozzle,base+jet},s*.22f,ORANGE);
+            DrawLineEx((Vector2){nozzle,base},(Vector2){nozzle,base+jet*.68f},s*.11f,YELLOW);
+        }
+    }
     if (p->mode == MODE_WAVE)
     {
         draw_trail(p, c);
@@ -144,6 +158,7 @@ double jump_speed(const t_player *p)
 void    player_boost(t_player *p, double ratio)
 {
     p->vy = -p->grav * jump_speed(p) * ratio;
+    p->sustain = p->thrust = 0;
     p->slope = 0;
     p->on_ground = 0;
 }
@@ -153,6 +168,7 @@ void    player_flip(t_player *p, double ratio)
 {
     p->grav = -p->grav;
     p->vy = p->grav * jump_speed(p) * ratio;
+    p->sustain = p->thrust = 0;
     p->slope = 0;
     p->on_ground = 0;
 }
@@ -164,6 +180,7 @@ void    set_gravity(t_player *p, int grav)
         return ;
     p->grav = grav;
     p->vy /= 2;
+    p->sustain = p->thrust = 0;
     p->slope = 0;
     p->on_ground = 0;
 }
@@ -181,11 +198,24 @@ void    player_jump(t_player *player)
     }
     if (!player->on_ground)
         return ;
-    if (player->mode == MODE_CUBE)
+    if (player->mode == MODE_ROBOT && player->buffer)
+    {
+        // H = v*t + v*v/(2*g), with t measured in 60 Hz units.
+        double height = screen_pos_y(player->mini ? 276.66 : 351.11);
+        double g = screen_pos_y(GRAVITY);
+        int ticks = PHYSICS_HZ / 5;
+        double gt = g * ticks * STEP;
+        player_boost(player, (sqrt(gt*gt+2*g*height)-gt) / jump_speed(player));
+        player->thrust = ticks;
+    }
+    else if (player->mode == MODE_CUBE)
     {
         double uphill = fmax(0, -player->grav * player->slope);
-        player_boost(player, hypot(1, uphill * screen_pos_x(player->speed)
-            / (60 * jump_speed(player))));
+        double height = screen_pos_y(player->mini ? 135.83 : 213.33);
+        double lift = sqrt(2 * screen_pos_y(GRAVITY) * height);
+        player_boost(player, hypot(lift, uphill * screen_pos_x(player->speed)/60)
+            / jump_speed(player));
+        player->sustain = !uphill ? PHYSICS_HZ/30 : 0;
     }
     else if (player->mode == MODE_BALL && player->buffer)
         player_flip(player, BALL_FLIP_RATIO);
@@ -215,6 +245,7 @@ void    reset_player(t_player *player)
     player->dead = 0;
     player->on_ground = 1;
     player->grav = 1;
+    player->sustain = player->thrust = 0;
     player->held = 0;
     player->buffer = 0;
     player->speed = SPEED_1;

@@ -5,8 +5,15 @@
 
 // img et hit : x, y, largeur, hauteur en fraction d'une case
 static const t_def g_defs[OBJ_COUNT] = {
-    [OBJ_MINI] = {"Mini",0,{0,-1,1,2},{.15,-1,.7,2},TEX_PORTAL_CUBE,KIND_MINI},
-    [OBJ_FULL] = {"Full size",0,{0,-1,1,2},{.15,-1,.7,2},TEX_PORTAL_CUBE,KIND_FULL},
+    [OBJ_ORB_RED] = {"Orb Red",0,{0,0,1,1},{-.1,-.1,1.2,1.2},TEX_ORB_RED,KIND_ORB_RED},
+    [OBJ_ORB_PURPLE] = {"Orb Purple",0,{0,0,1,1},{-.1,-.1,1.2,1.2},TEX_ORB_PURPLE,KIND_ORB_PURPLE},
+    [OBJ_PAD_RED] = {"Pad Red",0,{0,0,1,1},{.08,.87,.84,.13},TEX_PAD_RED,KIND_PAD_RED},
+    [OBJ_PAD_PURPLE] = {"Pad Purple",0,{0,0,1,1},{.08,.87,.84,.13},TEX_PAD_PURPLE,KIND_PAD_PURPLE},
+    [OBJ_PORTAL_ROBOT] = {"Portal Robot",0,{0,-1,1,2},{.15,-1,.7,2},TEX_PORTAL_ROBOT,KIND_PORTAL_ROBOT},
+    [OBJ_COLOR] = {"Color",0,{0,0,1,1},{0,0,0,0},TEX_BLOCK1,KIND_COLOR},
+    [OBJ_SPEED_HALF] = {"Speed 0.5x",0,{0,0,1,1},{.1,0,.8,1},TEX_SPEED_HALF,KIND_SPEED_HALF},
+    [OBJ_MINI] = {"Mini",0,{0,-1,1,2},{.15,-1,.7,2},TEX_PORTAL_MINI,KIND_MINI},
+    [OBJ_FULL] = {"Full size",0,{0,-1,1,2},{.15,-1,.7,2},TEX_PORTAL_FULL,KIND_FULL},
     [OBJ_SLOPE] = {"Slope 1x1", 0, {0,0,1,1}, {0,0,1,1}, TEX_SLOPE_1, KIND_SLOPE},
     [OBJ_SLOPE_LONG] = {"Slope 2x1", 0, {0,0,2,1}, {0,0,2,1}, TEX_SLOPE_LONG_1, KIND_SLOPE},
     [OBJ_SLOPE_MIRROR] = {"Slope 2x1 mirror", 0, {0,0,2,1}, {0,0,2,1}, TEX_SLOPE_LONG_1, KIND_SLOPE},
@@ -103,7 +110,49 @@ void draw_obj_alpha(t_type type, int rot, double x, double y, double size,
     double h = d->img.height * size;
     Rectangle dst = {r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h};
 
-    if (type==OBJ_MINI || type==OBJ_FULL) {
+    if (type == OBJ_SPEED_HALF && !assets->objs[d->tex].id)
+    {
+        Vector2 c={x+size*.5,y+size*.5};
+        DrawCircleV(c,size*.45,Fade(BLACK,alpha));
+        DrawLineEx((Vector2){x+.66*size,y+.21*size},(Vector2){x+.31*size,c.y},size*.14,Fade(ORANGE,alpha));
+        DrawLineEx((Vector2){x+.31*size,c.y},(Vector2){x+.66*size,y+.79*size},size*.14,Fade(ORANGE,alpha));
+        return;
+    }
+    if (type == OBJ_COLOR)
+    {
+        DrawRectangleRec(r, Fade(BLACK,alpha));
+        for (int i=0;i<3;i++)
+            DrawRectangleRec((Rectangle){x+size*(.08+i*.28),y+.08*size,.28*size,.84*size},
+                Fade(i==0?RED:i==1?GREEN:BLUE,alpha));
+        return;
+    }
+    if (type>=OBJ_ORB_RED && type<=OBJ_PORTAL_ROBOT && !assets->objs[d->tex].id)
+    {
+        Color color=Fade(type==OBJ_ORB_RED || type==OBJ_PAD_RED ? RED : VIOLET,alpha);
+        Vector2 c={r.x+r.width/2,r.y+r.height/2};
+        if (type==OBJ_PORTAL_ROBOT)
+        {
+            DrawEllipse(c.x,c.y,r.width*.45,r.height*.49,Fade(ORANGE,alpha));
+            DrawEllipse(c.x,c.y,r.width*.36,r.height*.43,Fade(BLACK,alpha));
+            DrawRectangle(c.x-size*.2,c.y-size*.2,size*.4,size*.4,Fade(GOLD,alpha));
+            DrawRectangle(c.x-size*.32,c.y-size*.15,size*.09,size*.45,Fade(ORANGE,alpha));
+        }
+        else if (type==OBJ_ORB_RED || type==OBJ_ORB_PURPLE)
+        {
+            DrawCircleV(c,size*.42,Fade(WHITE,alpha));
+            DrawCircleV(c,size*.38,color);
+            DrawCircleV(c,size*.29,Fade(BLACK,alpha));
+            DrawCircleV(c,size*.23,color);
+        }
+        else
+        {
+            Rectangle pad=obj_hit_rect(type,x,y,size,rot);
+            DrawRectangleRec(pad,color);
+            DrawRectangleLinesEx(pad,size*.025,Fade(WHITE,alpha));
+        }
+        return;
+    }
+    if ((type==OBJ_MINI || type==OBJ_FULL) && !assets->objs[d->tex].id) {
         Color c=Fade(type==OBJ_MINI ? PINK : LIME,alpha);
         int cx=r.x+r.width/2, cy=r.y+r.height/2;
         DrawEllipse(cx,cy,r.width*.45,r.height*.49,c);
@@ -167,6 +216,7 @@ t_obj *create_obj(double x, double y, double size, t_type type, int rot)
     obj->h = size;
     obj->type = type;
     obj->rot = rot;
+    obj->color = SKYBLUE;
     obj->selected = 0;
     obj->used = 0;
     return obj;

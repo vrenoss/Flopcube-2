@@ -3,7 +3,7 @@
 
 double speed_value(int index)
 {
-    return (index == 2 ? SPEED_3 : index == 1 ? SPEED_2 : SPEED_1);
+    return (index == 3 ? SPEED_HALF : index == 2 ? SPEED_3 : index == 1 ? SPEED_2 : SPEED_1);
 }
 
 typedef struct s_event
@@ -48,8 +48,8 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
         const t_def *d = obj_def(o->type);
         Rectangle box = obj_hit_rect(o->type, o->x, o->y, o->w, o->rot);
 
-        if (d->kind==KIND_MINI || d->kind==KIND_FULL || (d->kind >= KIND_PORTAL_INVERT && d->kind <= KIND_PORTAL_UFO)
-            || (d->kind >= KIND_SPEED_1 && d->kind <= KIND_SPEED_3))
+        if (d->kind==KIND_PORTAL_ROBOT || d->kind==KIND_MINI || d->kind==KIND_FULL || (d->kind >= KIND_PORTAL_INVERT && d->kind <= KIND_PORTAL_UFO)
+            || (d->kind == KIND_SPEED_HALF || (d->kind >= KIND_SPEED_1 && d->kind <= KIND_SPEED_3)))
             events[count++] = (t_event){box.x - p->size,
                 box.y + box.height / 2, d->kind};
     }
@@ -64,8 +64,9 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
             x = events[i].x;
         }
         if(kind==KIND_MINI || kind==KIND_FULL){p->mini=kind==KIND_MINI;p->size=p->base_size*(p->mini?.6:1);}
+        else if (kind == KIND_PORTAL_ROBOT) set_mode(p,MODE_ROBOT,0);
         else if (kind >= KIND_SPEED_1)
-            p->speed = kind == KIND_SPEED_1 ? SPEED_1
+            p->speed = kind == KIND_SPEED_HALF ? SPEED_HALF : kind == KIND_SPEED_1 ? SPEED_1
                 : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
         else if (kind >= KIND_PORTAL_CUBE)
             set_mode(p, MODE_CUBE + (kind - KIND_PORTAL_CUBE),
@@ -77,7 +78,7 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
     if (start->x > x)
         time += (start->x - x) / screen_pos_x(p->speed);
     p->x = start->x;
-    p->y = start->y;
+    p->y = start->y + start->h - p->size;
     p->prev_x = p->x;
     p->prev_y = p->y;
     p->vy = 0;
@@ -102,7 +103,7 @@ double x_at_time(const t_lvl *lvl, double size, double time)
             const t_def *d = obj_def(o->type);
             double hit = obj_hit_rect(o->type, o->x, o->y, o->w, o->rot).x - size;
 
-            if ((d->kind >= KIND_SPEED_1 && d->kind <= KIND_SPEED_3) && hit > x && (!next || hit < at))
+            if ((d->kind == KIND_SPEED_HALF || (d->kind >= KIND_SPEED_1 && d->kind <= KIND_SPEED_3)) && hit > x && (!next || hit < at))
             {
                 next = o;
                 at = hit;
@@ -114,7 +115,7 @@ double x_at_time(const t_lvl *lvl, double size, double time)
         x = at;
         t_kind kind = obj_def(next->type)->kind;
 
-        speed = kind == KIND_SPEED_1 ? SPEED_1
+        speed = kind == KIND_SPEED_HALF ? SPEED_HALF : kind == KIND_SPEED_1 ? SPEED_1
             : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
     }
 }
@@ -123,7 +124,7 @@ double x_at_time(const t_lvl *lvl, double size, double time)
 double time_at_x(const t_lvl *lvl, double size, double x)
 {
     double low = 0;
-    double high = (x - PLAYER_SCREEN_X) / screen_pos_x(SPEED_1);
+    double high = (x - PLAYER_SCREEN_X) / screen_pos_x(SPEED_HALF);
 
     if (high <= 0)
         return (0);
