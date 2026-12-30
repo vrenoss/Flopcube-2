@@ -1,6 +1,6 @@
 # FlopCube • Community
 
-Base Git a56bf67676c4a0f42e54147f55202414cd15882b. Les sources sont à compiler sur Fedora avec Raylib 5.5 et libcurl. Le client et le serveur doivent être mis à jour ensemble.
+Base Git 6ad69be. Les sources sont à compiler sur Fedora avec Raylib 5.5 et libcurl. Le client et le serveur doivent être mis à jour ensemble.
 
 1. Arrêter le serveur. Conserver une copie privée du projet et de la base réelle. Ne pas reprendre la base d'un dépôt public.
 2. Extraire les sources dans le dossier du jeu. L'archive ne contient ni base ni sauvegardes. Les tables friends et awards sont créées au premier démarrage.

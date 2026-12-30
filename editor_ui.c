@@ -102,23 +102,9 @@ void celebrate(const char *text)
     g_party_time = GetTime();
 }
 
-// effet "new best" : sauvegarde, copie, et tous les 50 objets
 void draw_celebration(t_app *app)
 {
-    static t_lvl *lvl;
-    static size_t record;
-
-    if (lvl != app->lvl)
-    {
-        lvl = app->lvl;
-        record = lvl->nb_obj;
-    }
-    if (lvl->nb_obj > record)
-    {
-        if (lvl->nb_obj / 50 > record / 50)
-            celebrate(TextFormat("%d OBJECTS!", (int)(lvl->nb_obj / 50 * 50)));
-        record = lvl->nb_obj;
-    }
+    (void)app;
     float age = GetTime() - g_party_time;
 
     if (age < 1.3f)

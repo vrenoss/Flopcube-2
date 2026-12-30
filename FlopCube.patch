@@ -1,0 +1,643 @@
+diff --git a/MAJ.md b/MAJ.md
+index 0e110ac..14d8119 100644
+--- a/MAJ.md
++++ b/MAJ.md
+@@ -1,6 +1,6 @@
+ # FlopCube • Community
+ 
+-Base Git a56bf67676c4a0f42e54147f55202414cd15882b. Les sources sont à compiler sur Fedora avec Raylib 5.5 et libcurl. Le client et le serveur doivent être mis à jour ensemble.
++Base Git 6ad69be. Les sources sont à compiler sur Fedora avec Raylib 5.5 et libcurl. Le client et le serveur doivent être mis à jour ensemble.
+ 
+ 1. Arrêter le serveur. Conserver une copie privée du projet et de la base réelle. Ne pas reprendre la base d'un dépôt public.
+ 2. Extraire les sources dans le dossier du jeu. L'archive ne contient ni base ni sauvegardes. Les tables friends et awards sont créées au premier démarrage.
+diff --git a/Makefile b/Makefile
+index f62db91..44aac22 100644
+--- a/Makefile
++++ b/Makefile
+@@ -27,6 +27,9 @@ test:
+ 	$(CC) $(CFLAGS) -I. tests/extra.c effects.c assets.c collision.c lvl.c lvl_file.c platform.c modes.c obj.c player.c screen.c slope.c -o tests/extra $(LDLIBS)
+ 	./tests/extra
+ 	rm -f tests/extra
++	$(CC) $(CFLAGS) -I. tests/update.c $(filter-out main.c game.c editor.c keys.c,$(wildcard *.c)) -o tests/update $(LDLIBS)
++	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; exe="$$PWD/tests/update"; cd "$$tmp"; "$$exe"
++	rm -f tests/update
+ 
+ verify: server/verify.c $(wildcard *.h) $(wildcard *.c)
+ 	$(CC) -O2 -ffp-contract=off -I. server/verify.c effects.c assets.c collision.c lvl.c lvl_file.c platform.c modes.c obj.c player.c screen.c slope.c startpos.c -o verify $(LDLIBS)
+diff --git a/README-INSTALL.md b/README-INSTALL.md
+index 4ebcf62..6ce71d0 100644
+--- a/README-INSTALL.md
++++ b/README-INSTALL.md
+@@ -16,4 +16,6 @@ Le serveur local reste sur 127.0.0.1. Le lanceur public existant est conservé ;
+ 
+ Pour conserver les comptes et niveaux publiés, arrêter les serveurs et sauvegarder puis copier la base community.sqlite de l'ancien dossier avant le premier démarrage. Ne pas publier cette base sur GitHub.
+ 
+-La police personnalisée n'est pas redistribuée ; le jeu utilise sa police Raylib de secours. Les textures ufo.png et ground.png étaient déjà absentes de la source.
++N active ou désactive le noclip (modifiable dans Options). Pour reprendre les records, désactiver le noclip et recommencer. Le raccourci est désactivé pendant Verify.
++R tourne le groupe autour du centre du rectangle de sélection des objets. Maj+R tourne en sens inverse. Déplacer le groupe si la rotation placerait des ancres sous le sol ou hors du niveau.
++Community : cliquer une carte pour jouer, ou les trois points pour les actions. Les records sont locaux, par version. La police du projet est dans assets/.
+diff --git a/app.h b/app.h
+index 498e3ab..5715e13 100644
+--- a/app.h
++++ b/app.h
+@@ -34,7 +34,7 @@ typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, COMMUNITY
+ 
+ typedef struct s_app
+ {
+-    int noclip, ticks, unsafe_ticks;
++    int noclip, assisted, ticks, unsafe_ticks;
+     t_screen    screen;
+     t_screen    back;           // ecran ou revenir apres une partie
+     t_assets    assets;
+diff --git a/community.c b/community.c
+index 1b4bac3..b99dbfb 100644
+--- a/community.c
++++ b/community.c
+@@ -19,7 +19,21 @@ static char login[25],password[97],query[40],session[80],account[25],msg[160];
+ static int mod,tab,page,focus,filter,selected=-1,rate=5,mode,vid;
+ static cJSON *rows,*profile;
+ static char person[25],creator[25],search_name[25],reward[64];
+-static int online_card, card_rating;
++static int online_card, card_rating, options, bests[6],card_best;
++static void load_bests(void){
++    for(int i=0;i<6;i++){
++        cJSON *item=cJSON_GetArrayItem(rows,i);
++        bests[i]=0;
++        if(!item)continue;
++        const char *name=cJSON_GetStringValue(cJSON_GetObjectItem(item,"title"));
++        cJSON *version=cJSON_GetObjectItem(item,"vid");
++        if(!name||!cJSON_IsNumber(version)||strlen(name)>31||strpbrk(name,"/\\:"))continue;
++        char file[128];
++        snprintf(file,sizeof file,"community/%s_%d.lvl",name,version->valueint);
++        int value=stats_read(file).best;
++        if(value>=0&&value<=100)bests[i]=value;
++    }
++}
+ 
+ static CURLM *multi;
+ static CURL *req;
+@@ -49,6 +63,7 @@ static void release(void)
+         headers=NULL; req=NULL;
+     }
+ }
++void community_bests(void){load_bests();}
+ void community_close(void)
+ {
+     release();
+@@ -158,7 +173,7 @@ static void poll_request(t_app *a)
+         snprintf(reward,sizeof reward,"+%d Flop Points",num(r,"earned"));
+         cJSON_Delete(r);return;
+     }
+-    if(mode==LIST){rows=r;if(!cJSON_GetArraySize(rows)) note("No results");return;}
++    if(mode==LIST){rows=r;load_bests();return;}
+     if(mode==AUTH){
+         snprintf(session,sizeof session,"%s",str(r,"token"));
+         snprintf(account,sizeof account,"%s",str(r,"name"));
+@@ -183,7 +198,7 @@ static int read_map(unsigned char *dst){
+ }
+ void community_finish(t_app *a){
+     if(a->back!=VERIFY){
+-        if(!a->practice && !a->noclip && !a->startpos && *session && card_rating &&
++        if(!a->practice && !a->assisted && !a->startpos && *session && card_rating &&
+            length>0 && length<=(int)sizeof keys){
+             if(a->back==COMMUNITY && online_card)
+                 send_request(SCORE,TextFormat("/finish/rated/%d",vid),keys,length);
+@@ -207,8 +222,44 @@ static void publish(void){
+     memcpy(packet+4+bytes,keys,length);
+     send_request(POST_MAP,TextFormat("/publish/%s",title),packet,4+bytes+length);
+ }
++#define INK ((Color){20,15,49,255})
++#define PAPER ((Color){255,250,224,255})
++#define GRAPE_UI ((Color){81,57,157,255})
++#define MINT ((Color){89,237,192,255})
++#define ROSE ((Color){255,118,152,255})
++
++
++static void panel(Rectangle r, Color fill)
++{
++    Rectangle shadow={r.x-3,r.y-3,r.width+6,r.height+10};
++    DrawRectangleRounded(shadow,.22f,8,INK);
++    DrawRectangleRounded(r,.22f,8,fill);
++}
++static void fit(const char *s,int x,int y,int w,int size,Color c)
++{
++    while(size>12 && text_width(s,size)>w)size--;
++    BeginScissorMode(x,y,w,size+6);
++    text_draw(s,x,y,size,c);
++    EndScissorMode();
++}
++static int hot(Rectangle r){return CheckCollisionPointRec(GetMousePosition(),r);}
++static int clicked(Rectangle r){return hot(r)&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);}
++static void comic_bg(void)
++{
++    DrawRectangleGradientV(0,0,1280,720,(Color){101,68,193,255},(Color){42,34,105,255});
++    for(int y=0;y<720;y+=20)
++        for(int x=(y%40?10:0);x<1280;x+=20)
++            DrawCircle(x,y,2,Fade(WHITE,.09f));
++    DrawRectangle(0,0,1280,76,INK);
++}
+ static int btn(int x,int y,int w,const char *s,int active){
+-    return gd_button((Rectangle){x,y,w,44},s,21,active);
++    Rectangle r={x,y,w,42};
++    int over=hot(r),size=21;
++    if(over)r.y-=2;
++    panel(r,over?MINT:active?YELLOW_UI:PAPER);
++    while(size>12 && text_width(s,size)>w-16)size--;
++    text_draw(s,x+(w-text_width(s,size))/2,r.y+(42-size)/2-1,size,INK);
++    return over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+ }
+ static void field(int x,int y,int w,int id,char *buf,int max,const char *hint){
+     Rectangle box={x,y,w,44};
+@@ -223,8 +274,8 @@ static void field(int x,int y,int w,int id,char *buf,int max,const char *hint){
+         if(IsKeyPressed(KEY_BACKSPACE)&&n)buf[--n]=0;
+     }
+     char mask[100];memset(mask,'*',n);mask[n]=0;
+-    DrawRectangleRec(box,(Color){42,48,77,255});
+-    DrawRectangleLinesEx(box,2,focus==id?YELLOW_UI:GRAY);
++    DrawRectangleRounded(box,.35f,6,INK);
++    DrawRectangleRoundedLinesEx(box,.35f,6,2,focus==id?YELLOW_UI:LIGHTGRAY);
+     const char *v=id==2?mask:buf;
+     while(text_width(v,20)>w-22)v++;
+     text_draw(n?v:hint,x+10,y+10,20,n?WHITE:LIGHTGRAY);
+@@ -291,8 +342,8 @@ static void details(void){
+     cJSON *r=cJSON_GetArrayItem(rows,selected);
+     if(!r)return;
+     vid=num(r,"vid");
+-    DrawRectangle(830,205,398,417,(Color){40,45,73,255});
+-    text_draw(TextFormat("#%d   v%d   by %s",num(r,"id"),num(r,"rev"),str(r,"owner")),848,222,20,WHITE);
++    panel((Rectangle){830,205,398,417},INK);
++    text_draw(TextFormat("#%d   v%d   by %s",num(r,"id"),num(r,"rev"),str(r,"owner")),848,222,17,WHITE);
+     text_draw(TextFormat("%s    %d likes",str(r,"state"),num(r,"likes")),848,253,20,YELLOW_UI);
+     if(!num(r,"hidden")){
+         if(btn(847,290,172,"Play",1))send_request(PLAY_MAP,TextFormat("/play/%d",vid),NULL,0);
+@@ -311,80 +362,113 @@ static void details(void){
+     if(btn(847,561,359,"Clear reports",0))act("clear");
+ }
+ static void profile_panel(void);
++static Color difficulty_color(int n)
++{
++    return !n?LIGHTGRAY:n<=3?MINT:n<=6?YELLOW_UI:n<=8?ORANGE:ROSE;
++}
++
++// Each badge uses the player's own sprite and a colour keyed to difficulty.
++static void tile(t_app *a,cJSON *r,int i)
++{
++    int x=44+(i%2)*606,y=222+(i/2)*136,d=num(r,"rating");
++    Rectangle box={x,y,586,117},more={x+519,y+7,54,34};
++    Color accent=difficulty_color(d);
++    int hover=hot(box)&&!hot(more);
++    panel(box,hover?WHITE:PAPER);
++    DrawRectangleRounded((Rectangle){x+9,y+9,90,99},.22f,8,accent);
++    Texture2D t=a->assets.player;
++    DrawTexturePro(t,(Rectangle){0,0,t.width,t.height},(Rectangle){x+54,y+41,49,49},
++                   (Vector2){24,24},hover?9:-9,WHITE);
++    const char *rank=num(r,"hidden")?"Hidden":d?TextFormat("%d/10",d):"Unrated";
++    text_draw(rank,x+54-text_width(rank,18)/2,y+77,18,INK);
++    fit(str(r,"title"),x+115,y+8,394,29,INK);
++    fit(TextFormat("by %s",str(r,"owner")),x+116,y+45,277,19,GRAPE_UI);
++    int duration=(num(r,"ticks")+PHYSICS_HZ-1)/PHYSICS_HZ;
++    text_draw(TextFormat("%d:%02d",duration/60,duration%60),x+405,y+46,17,INK);
++    text_draw(TextFormat("%d likes",num(r,"likes")),x+478,y+46,17,INK);
++    DrawRectangleRounded((Rectangle){x+115,y+84,367,12},1,6,(Color){213,206,214,255});
++    if(bests[i])DrawRectangleRounded((Rectangle){x+115,y+84,367*bests[i]/100.f,12},1,6,GRAPE_UI);
++    text_draw(TextFormat("%d%%",bests[i]),x+496,y+76,21,INK);
++    DrawRectangleRounded(more,.5f,6,hot(more)?YELLOW_UI:(Color){232,224,214,255});
++    for(int k=-1;k<=1;k++)DrawCircle(x+546+11*k,y+24,3,INK);
++    if(clicked(box)){
++        selected=i;rate=d?d:5;vid=num(r,"vid");
++        if(hot(more)||num(r,"hidden"))options=1;
++        else send_request(PLAY_MAP,TextFormat("/play/%d",vid),NULL,0);
++    }
++}
++
+ void community_screen(t_app *a){
+     poll_request(a);
+     if(a->screen!=COMMUNITY)return;
+-    text_draw("COMMUNITY",50,24,40,YELLOW_UI);
+-    if(mode==SCORE && req)return;
+-    if(btn(48,652,150,"Back",0)||IsKeyPressed(KEY_ESCAPE)){
+-        release();a->screen=MENU;memset(password,0,sizeof password);return;
++    comic_bg();
++    text_draw("Community",39,16,39,YELLOW_UI);
++    if(req){
++        text_draw(msg,320,25,22,WHITE);
++        if(mode!=SCORE && (IsKeyPressed(KEY_ESCAPE)||btn(1070,15,160,"Cancel",0))){
++            release();note("");a->screen=MENU;
++        }
++        return;
++    }
++    if(options){
++        cJSON *r=cJSON_GetArrayItem(rows,selected);
++        DrawRectangle(0,76,1280,644,Fade(INK,.66));
++        panel((Rectangle){40,204,750,418},GRAPE_UI);
++        fit(str(r,"title"),80,272,660,46,YELLOW_UI);
++        fit(TextFormat("by %s",str(r,"owner")),80,342,650,32,WHITE);
++        if(btn(80,515,250,"Back to levels",0)||IsKeyPressed(KEY_ESCAPE)){options=0;return;}
++        details();
++        if(req || tab==8)options=0;
++        return;
+     }
+-    text_draw(msg,215,662,19,ORANGE);
+-    if(req)return;
+     if(!*session){
+-        field(340,22,215,1,login,24,"Name (3-24)");
+-        field(566,22,265,2,password,96,"Password (10+)");
+-        if(btn(842,22,162,"Log in",0))auth("login");
+-        if(btn(1015,22,188,"Register",0))auth("register");
++        field(327,14,230,1,login,24,"Username");
++        field(572,14,271,2,password,96,"Password (10+)");
++        if(btn(860,15,163,"Log in",1)){auth("login");return;}
++        if(btn(1040,15,190,"Register",0)){auth("register");return;}
+     }else{
+-        text_draw(TextFormat("%s%s",account,mod?"   /   Moderator":""),360,33,23,WHITE);
+-        if(btn(1020,22,185,"Log out",0)){
++        if(btn(757,15,300,account,tab==8)){show_profile(account);return;}
++        if(btn(1075,15,155,"Log out",0)){
+             account[0]=session[0]=0;mod=ready=0;community_open(a);return;
+         }
+     }
+-    int slot=0;
+-    for(int i=0;i<9;i++){
++    int order[]={0,1,2,7,3,5,6,8,4};
++    int count=*session?8+mod:5, w=1200/count,slot=0;
++    for(int j=0;j<9;j++){
++        int i=order[j];
+         if((i==4&&!mod)||((i==3||i==5||i==7)&&!*session))continue;
+-        if(btn(45+133*slot++,90,130,labels[i],i==tab)){
+-            if(i>=3&&i<=5&&!*session){note("Log in to publish");return;}
++        if(btn(44+w*slot++,91,w-12,labels[i],i==tab)){
+             tab=i;page=filter=focus=0;query[0]=0;note("");
+             if(tab==8)show_profile(account);
+             else if(tab<5||tab==7)refresh();
+             return;
+         }
+     }
++    if(btn(44,650,135,"Back",0)||IsKeyPressed(KEY_ESCAPE)){
++        if(tab==9){show_profile(creator);return;}
++        a->screen=MENU;memset(password,0,sizeof password);return;
++    }
++    fit(msg,202,662,686,19,YELLOW_UI);
+     if(tab==8){profile_panel();return;}
+-    if(tab==9 && btn(830,150,398,TextFormat("Profile   /   %s",creator),1)){show_profile(creator);return;}
+     if(tab==6){offline(a);return;}
+     if(tab==5){local(a);return;}
+-    field(50,150,360,3,query,31,"Title, author or ID");
+-    if(btn(420,150,155,"Search",0)|| (focus==3&&IsKeyPressed(KEY_ENTER))){page=0;refresh();return;}
+-    if(btn(585,150,210,filter?TextFormat("Difficulty %d/10",filter):"All difficulties",0)){
++    field(44,155,417,3,query,31,"Find a level, creator or ID");
++    if(btn(475,155,132,"Search",1)||(focus==3&&IsKeyPressed(KEY_ENTER))){page=0;refresh();return;}
++    if(btn(623,155,218,filter?TextFormat("Difficulty %d/10",filter):"All difficulties",0)){
+         filter=(filter+1)%11;page=0;refresh();return;
+     }
+-    for(int i=0;i<6;i++){
+-        cJSON *r=cJSON_GetArrayItem(rows,i);if(!r)break;
+-        int d=num(r,"rating");
+-        Rectangle row={50,207+i*60,745,54};
+-        int hover=CheckCollisionPointRec(GetMousePosition(),row);
+-        Color ink=hover||selected==i?BLACK:RAYWHITE;
+-        DrawRectangleRec(row,hover?YELLOW_HOVER:selected==i?YELLOW_UI:(Color){40,45,73,255});
+-        DrawRectangle(50,row.y,6,54,d?LIME:GRAY);
+-        text_draw(TextFormat("%.29s",str(r,"title")),69,row.y+2,22,ink);
+-        text_draw(TextFormat("#%d    by %s",num(r,"id"),str(r,"owner")),69,row.y+29,17,ink);
+-        text_draw(num(r,"hidden")?"Hidden":d?TextFormat("%d/10",d):"Unrated",500,row.y+15,20,ink);
+-        text_draw(TextFormat("%d likes",num(r,"likes")),630,row.y+15,20,ink);
+-        if(hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+-            selected=i;rate=d?d:5;vid=num(r,"vid");
+-            if(!num(r,"hidden")){send_request(PLAY_MAP,TextFormat("/play/%d",vid),NULL,0);return;}
+-        }
+-    }
+-    if(page && btn(50,578,150,"Previous",0)){page--;refresh();return;}
+-    text_draw(TextFormat("Page %d",page+1),235,587,22,WHITE);
+-    if(cJSON_GetArraySize(rows)>6 && btn(355,578,150,"Next",0)){page++;refresh();return;}
+-    if(btn(645,578,150,"Refresh",0)){refresh();return;}
+-    if(selected>=0)details();
+-    else {
+-        DrawRectangle(830,207,398,355,(Color){40,45,73,255});
+-        text_draw(labels[tab],858,233,32,YELLOW_UI);
+-        text_draw("Select a level for details",858,292,22,RAYWHITE);
+-        text_draw("and play options.",858,323,22,RAYWHITE);
+-        text_draw("Rated levels earn Flop Points",858,398,20,SKYBLUE);
+-        text_draw("on your first normal clear.",858,427,20,SKYBLUE);
+-        if(*account && btn(858,489,340,"My profile",0))show_profile(account);
++    if(tab==9 && btn(857,155,245,creator,1)){show_profile(creator);return;}
++    if(btn(1115,155,121,"Refresh",0)){refresh();return;}
++    int n=cJSON_GetArraySize(rows);
++    if(!n)text_draw(tab==7?"No recent levels from friends.":"No levels found.",434,371,28,PAPER);
++    for(int i=0;i<6&&i<n;i++){
++        tile(a,cJSON_GetArrayItem(rows,i),i);
++        if(req||options)return;
+     }
++    if(page && btn(858,650,128,"Previous",0)){page--;refresh();return;}
++    text_draw(TextFormat("Page %d",page+1),1006,660,22,WHITE);
++    if(n>6 && btn(1115,650,121,"Next",0)){page++;refresh();return;}
+ }
+-
+ static void centered(const char *s,int y,int size,Color c){text_draw(s,(SCREEN_X-text_width(s,size))/2,y,size,c);}
+ void score_poll(t_app *a)
+ {
+@@ -403,8 +487,8 @@ static void profile_panel(void)
+     }
+     if(*account && btn(993,154,217,"My profile",0)){show_profile(account);return;}
+     if(!profile)return;
+-    DrawRectangle(50,222,548,358,(Color){40,45,73,255});
+-    text_draw(person,78,246,33,YELLOW_UI);
++    panel((Rectangle){50,222,548,358},INK);
++    fit(person,78,246,480,33,YELLOW_UI);
+     text_draw(TextFormat("%d   Flop Points",num(profile,"fp")),78,315,30,WHITE);
+     text_draw(TextFormat("%d   Creator Points",num(profile,"cp")),78,365,30,SKYBLUE);
+     if(btn(78,440,488,"Published levels",1)){
+@@ -439,6 +523,7 @@ static int seconds;
+ void open_card(t_app *a,t_screen back,int online)
+ {
+     online_card=online;
++    card_best=stats_load(a->lvl_path,a->lvl).best;
+     a->back=back;a->screen=CARD;a->noclip=0;
+     cJSON *r=online?cJSON_GetArrayItem(rows,selected):NULL;
+     card_rating=online?(!strcmp(str(r,"state"),"approved")?num(r,"rating"):0):
+@@ -454,8 +539,8 @@ void open_card(t_app *a,t_screen back,int online)
+ void level_card(t_app *a)
+ {
+     cJSON *r=online_card?cJSON_GetArrayItem(rows,selected):NULL;
+-    DrawRectangle(202,60,876,590,BLACK);
+-    DrawRectangle(209,67,862,576,(Color){40,45,73,255});
++    comic_bg();
++    panel((Rectangle){209,67,862,576},GRAPE_UI);
+     const char *name=r?str(r,"title"):GetFileNameWithoutExt(a->lvl_path);
+     int size=48;
+     while(size>14 && text_width(name,size)>790)size--;
+@@ -480,6 +565,7 @@ void level_card(t_app *a)
+     }
+     centered(a->noclip?"Training only   /   No records or points":!card_rating?"No points for this level":
+         *session?"First verified clear only":"Log in before playing to earn points",442,21,SKYBLUE);
++    centered(TextFormat("Best   %d%%",card_best),480,22,PAPER);
+     if(btn(265,522,185,"Back",0)||IsKeyPressed(KEY_ESCAPE)){a->screen=a->back;return;}
+     if(btn(470,522,294,a->noclip?"Noclip ON":"Noclip OFF",a->noclip))a->noclip=!a->noclip;
+     if(gd_button((Rectangle){784,508,230,72},"PLAY",34,1))start_play(a,a->back);
+diff --git a/community.h b/community.h
+index 96419c8..cf12ecc 100644
+--- a/community.h
++++ b/community.h
+@@ -3,6 +3,7 @@
+ #include "app.h"
+ void community_open(t_app *a);
+ void community_screen(t_app *a);
++void community_bests(void);
+ void community_close(void);
+ void community_record(int down);
+ void community_restart(void);
+diff --git a/editor.c b/editor.c
+index f5300e3..ff55a7e 100644
+--- a/editor.c
++++ b/editor.c
+@@ -64,6 +64,38 @@ static Rectangle object_bounds(t_obj *o)
+     return obj_rect(o->x, o->y, o->w, obj_def(o->type)->img, o->rot);
+ }
+ 
++// Rotate the visual bounds, including long and offset sprites. The anchor
++// is the centre of the base cell because obj_rect rotates around that point.
++static void rotate_selection(t_lvl *lvl,int turn)
++{
++    double left=1e20,top=1e20,right=-1e20,bottom=-1e20;
++    for(size_t i=0;i<lvl->nb_obj;i++){
++        t_obj *o=lvl->objs[i];
++        if(!o->selected)continue;
++        Rectangle r=object_bounds(o);
++        left=fmin(left,r.x);top=fmin(top,r.y);
++        right=fmax(right,r.x+r.width);bottom=fmax(bottom,r.y+r.height);
++    }
++    double cx=(left+right)/2,cy=(top+bottom)/2,sign=turn==1?1:-1;
++    // Validate the entire transformation before changing any object.
++    for(int pass=0;pass<2;pass++){
++        for(size_t i=0;i<lvl->nb_obj;i++){
++            t_obj *o=lvl->objs[i];
++            if(!o->selected)continue;
++            double h=o->w/2;
++            double x=cx-sign*(o->y+h-cy)-h;
++            double y=cy+sign*(o->x+h-cx)-h;
++            if(x<-.01 || y+o->w>GROUND_Y+.01){
++                celebrate("Outside level");return;
++            }
++            if(pass){
++                o->x=fmax(0,x);o->y=fmin(y,GROUND_Y-o->w);
++                o->rot=obj_rotate(o->rot,turn);
++            }
++        }
++    }
++}
++
+ // deplace la selection de (dx, dy) cases, sans sortir du niveau
+ static void move_selection(t_lvl *lvl, double dx, double dy)
+ {
+@@ -523,10 +555,14 @@ void editor_screen(t_app *app)
+     {
+         int turn = shift ? 3 : 1;
+ 
+-        for (size_t i = 0; i < app->lvl->nb_obj; i++)
+-            if (app->lvl->objs[i]->selected)
+-                app->lvl->objs[i]->rot = obj_rotate(app->lvl->objs[i]->rot, turn);
+-        if (!selected)
++        if (selected>1)
++            rotate_selection(app->lvl,turn);
++        else if(selected){
++            for(size_t i=0;i<app->lvl->nb_obj;i++)
++                if(app->lvl->objs[i]->selected)
++                    app->lvl->objs[i]->rot=obj_rotate(app->lvl->objs[i]->rot,turn);
++        }
++        else
+             app->rot = obj_rotate(app->rot, turn);
+     }
+     int mirror = 0;
+diff --git a/editor_ui.c b/editor_ui.c
+index 9e4d277..dab4fe5 100644
+--- a/editor_ui.c
++++ b/editor_ui.c
+@@ -102,23 +102,9 @@ void celebrate(const char *text)
+     g_party_time = GetTime();
+ }
+ 
+-// effet "new best" : sauvegarde, copie, et tous les 50 objets
+ void draw_celebration(t_app *app)
+ {
+-    static t_lvl *lvl;
+-    static size_t record;
+-
+-    if (lvl != app->lvl)
+-    {
+-        lvl = app->lvl;
+-        record = lvl->nb_obj;
+-    }
+-    if (lvl->nb_obj > record)
+-    {
+-        if (lvl->nb_obj / 50 > record / 50)
+-            celebrate(TextFormat("%d OBJECTS!", (int)(lvl->nb_obj / 50 * 50)));
+-        record = lvl->nb_obj;
+-    }
++    (void)app;
+     float age = GetTime() - g_party_time;
+ 
+     if (age < 1.3f)
+diff --git a/game.c b/game.c
+index 5d4778b..07115bb 100644
+--- a/game.c
++++ b/game.c
+@@ -19,7 +19,7 @@ void clear_checkpoints(t_app *app)
+ 
+ static int saved_run(t_app *app)    // un test depuis l'editeur ne compte pas
+ {
+-    return (app->back == SELECT && !app->noclip);
++    return ((app->back == SELECT || app->back == COMMUNITY) && !app->assisted);
+ }
+ 
+ static void new_attempt(t_app *app)
+@@ -29,6 +29,7 @@ static void new_attempt(t_app *app)
+         return ;
+     app->stats.attempts++;
+     stats_save(app->lvl_path, &app->stats);
++
+ }
+ 
+ // lance la musique exactement a l'instant ou en est le joueur
+@@ -47,7 +48,7 @@ static void spawn(t_app *app)
+     fx_reset();
+     community_restart();
+     reset_player(app->player);
+-    app->player->noclip=app->noclip;
++    app->assisted=app->player->noclip=app->noclip;
+     app->ticks=app->unsafe_ticks=0;
+     reset_objs(app->lvl);
+     reset_camera(app);
+@@ -94,7 +95,7 @@ void start_play(t_app *app, t_screen back)
+     app->practice = 0;
+     app->attempt = 0;
+     app->screen = PLAY;
+-    if (saved_run(app))
++    if (back==SELECT || back==COMMUNITY)
+         app->stats = stats_load(app->lvl_path, app->lvl);
+     restart(app);
+ }
+@@ -116,6 +117,7 @@ static int record(t_app *app, int value)
+         return (0);
+     *best = value;
+     stats_save(app->lvl_path, &app->stats);
++    if(app->back==COMMUNITY)community_bests();
+     if (app->practice)
+         return (0);
+     app->new_best = value;
+@@ -164,6 +166,7 @@ static void respawn(t_app *app)
+     fx_reset();
+     community_restart();
+     *app->player = cp->player;
++    app->player->noclip=app->noclip;
+     app->player->held = 0;
+     app->player->buffer = 0;
+     app->cam_y = cp->cam_y;
+@@ -243,7 +246,7 @@ static void pause_menu(t_app *app)
+ {
+     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.65f));
+     centered(app->done ? "Level complete!" : "Pause", 80, 60, YELLOW_UI);
+-    if(app->noclip) centered(TextFormat("Accuracy %.2f%%   /   No points",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),170,26,ORANGE);
++    if(app->assisted) centered(TextFormat("Accuracy %.2f%%   /   No points",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),170,26,ORANGE);
+     else if (app->startpos)
+         centered("Startpos: no record saved", 170, 26, ORANGE);
+     else if (saved_run(app))
+@@ -312,6 +315,12 @@ void play_screen(t_app *app)
+         frame_time = 0;
+         app->skip_frame = 0;
+     }
++    if (!app->done && !p->dead && app->back!=VERIFY && action_pressed(ACT_NOCLIP))
++    {
++        app->noclip = !app->noclip;
++        p->noclip = app->noclip;
++        app->assisted = 1;
++    }
+     if (IsKeyPressed(KEY_ESCAPE) && !app->done)
+         set_pause(app, !app->paused);
+     if (!app->paused && !app->done)
+@@ -352,8 +361,8 @@ void play_screen(t_app *app)
+     EndMode2D();
+     DrawFPS(10, 10);
+     hud(app, player_x);
+-    if(app->noclip)
+-        text_draw(TextFormat("NOCLIP   Accuracy %.2f%%",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),24,115,25,YELLOW_UI);
++    if(app->assisted)
++        text_draw(TextFormat("NOCLIP %s   Accuracy %.2f%%   /   Unranked",app->noclip?"ON":"OFF",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),24,115,25,YELLOW_UI);
+     // a la fin du niveau, le record s'affiche seul avant le menu
+     if (app->new_best && GetTime() - app->best_time > 1.5)
+         app->new_best = 0;
+diff --git a/keys.c b/keys.c
+index fc5bd22..a4b6653 100644
+--- a/keys.c
++++ b/keys.c
+@@ -25,6 +25,7 @@ static const t_bind g_binds[ACT_COUNT] = {
+     [ACT_SAVE] = {"Save", EDIT, {KEY_F5}},
+     [ACT_HITBOX] = {"Hitbox", ALL, {KEY_H}},
+     [ACT_TEST] = {"Test level", EDIT, {KEY_ENTER}},
++    [ACT_NOCLIP] = {"Noclip", GAME, {KEY_N}},
+     [ACT_JUMP] = {"Jump", GAME, {KEY_SPACE}},
+     [ACT_FULLSCREEN] = {"Fullscreen", ALL, {KEY_F11}},
+     [ACT_CHECKPOINT] = {"Place checkpoint", GAME, {KEY_C}},
+@@ -152,7 +153,7 @@ void keys_screen(t_app *app)
+         "(AZERTY keyboard : W = Z, A = Q)", 320, 68, 18, GRAY);
+     for (int a = 0; a < ACT_COUNT; a++)
+     {
+-        int y = 100 + a * 35;
++        int y = 94 + a * 33;
+ 
+         text_draw(g_binds[a].label, 250, y + 5, 20, RAYWHITE);
+         for (int i = 0; i < SLOTS; i++)
+diff --git a/keys.h b/keys.h
+index cefb9f5..5944166 100644
+--- a/keys.h
++++ b/keys.h
+@@ -10,7 +10,7 @@ typedef enum e_action
+     ACT_UP, ACT_DOWN, ACT_LEFT, ACT_RIGHT, ACT_SCROLL_LEFT,
+     ACT_SCROLL_RIGHT, ACT_ROTATE, ACT_DELETE, ACT_SAVE, ACT_HITBOX,
+     ACT_TEST, ACT_JUMP, ACT_FULLSCREEN,
+-    ACT_CHECKPOINT, ACT_UNCHECKPOINT, ACT_COUNT
++    ACT_CHECKPOINT, ACT_UNCHECKPOINT, ACT_NOCLIP, ACT_COUNT
+ } t_action;
+ 
+ int     action_down(t_action a);
+diff --git a/tests/update.c b/tests/update.c
+new file mode 100644
+index 0000000..48e319d
+--- /dev/null
++++ b/tests/update.c
+@@ -0,0 +1,37 @@
++#include <assert.h>
++#include <stdio.h>
++#include <string.h>
++#include "../editor.c"
++#include "../game.c"
++#include "../keys.c"
++
++double GetTime(void){return 1.0;}
++
++int main(void){
++    double b=screen_pos_y(100);
++    t_lvl *l=create_lvl("group");
++    add_obj(create_obj(b,0,b,OBJ_BLOCK1,0),l);
++    add_obj(create_obj(2*b,0,b,OBJ_SLOPE_LONG,OBJ_FLIP_X),l);
++    add_obj(create_obj(7*b,0,b,OBJ_BLOCK2,0),l);
++    l->objs[0]->selected=l->objs[1]->selected=1;
++    rotate_selection(l,1);
++    assert(fabs(l->objs[0]->x-2*b)<.01 && fabs(l->objs[0]->y+b)<.01);
++    assert(fabs(l->objs[1]->y)<.01 && l->objs[1]->rot==(OBJ_FLIP_Y|1));
++    assert(l->objs[2]->x==7*b && !l->objs[2]->rot);
++    rotate_selection(l,3);
++    assert(fabs(l->objs[0]->x-b)<.01 && fabs(l->objs[1]->x-2*b)<.01);
++    assert(l->objs[1]->rot==OBJ_FLIP_X);
++    free_lvl(l);
++    static t_app a;
++    a.back=COMMUNITY;
++    strcpy(a.lvl_path,"community/UpdateTest_999.lvl");
++    assert(record(&a,42) && a.new_best==42);
++    assert(stats_read(a.lvl_path).best==42);
++    assert(!record(&a,39));
++    a.assisted=1;
++    assert(!record(&a,100) && stats_read(a.lvl_path).best==42);
++    default_keys();assert(g_keys[ACT_NOCLIP][0]==KEY_N);
++    assign(ACT_NOCLIP,0,KEY_J);
++    load_keys();assert(g_keys[ACT_NOCLIP][0]==KEY_J);
++    puts("Selection, Community best, assisted run and key persistence OK");
++}

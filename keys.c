@@ -25,6 +25,7 @@ static const t_bind g_binds[ACT_COUNT] = {
     [ACT_SAVE] = {"Save", EDIT, {KEY_F5}},
     [ACT_HITBOX] = {"Hitbox", ALL, {KEY_H}},
     [ACT_TEST] = {"Test level", EDIT, {KEY_ENTER}},
+    [ACT_NOCLIP] = {"Noclip", GAME, {KEY_N}},
     [ACT_JUMP] = {"Jump", GAME, {KEY_SPACE}},
     [ACT_FULLSCREEN] = {"Fullscreen", ALL, {KEY_F11}},
     [ACT_CHECKPOINT] = {"Place checkpoint", GAME, {KEY_C}},
@@ -152,7 +153,7 @@ void keys_screen(t_app *app)
         "(AZERTY keyboard : W = Z, A = Q)", 320, 68, 18, GRAY);
     for (int a = 0; a < ACT_COUNT; a++)
     {
-        int y = 100 + a * 35;
+        int y = 94 + a * 33;
 
         text_draw(g_binds[a].label, 250, y + 5, 20, RAYWHITE);
         for (int i = 0; i < SLOTS; i++)

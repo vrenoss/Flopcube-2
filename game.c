@@ -19,7 +19,7 @@ void clear_checkpoints(t_app *app)
 
 static int saved_run(t_app *app)    // un test depuis l'editeur ne compte pas
 {
-    return (app->back == SELECT && !app->noclip);
+    return ((app->back == SELECT || app->back == COMMUNITY) && !app->assisted);
 }
 
 static void new_attempt(t_app *app)
@@ -29,6 +29,7 @@ static void new_attempt(t_app *app)
         return ;
     app->stats.attempts++;
     stats_save(app->lvl_path, &app->stats);
+
 }
 
 // lance la musique exactement a l'instant ou en est le joueur
@@ -47,7 +48,7 @@ static void spawn(t_app *app)
     fx_reset();
     community_restart();
     reset_player(app->player);
-    app->player->noclip=app->noclip;
+    app->assisted=app->player->noclip=app->noclip;
     app->ticks=app->unsafe_ticks=0;
     reset_objs(app->lvl);
     reset_camera(app);
@@ -94,7 +95,7 @@ void start_play(t_app *app, t_screen back)
     app->practice = 0;
     app->attempt = 0;
     app->screen = PLAY;
-    if (saved_run(app))
+    if (back==SELECT || back==COMMUNITY)
         app->stats = stats_load(app->lvl_path, app->lvl);
     restart(app);
 }
@@ -116,6 +117,7 @@ static int record(t_app *app, int value)
         return (0);
     *best = value;
     stats_save(app->lvl_path, &app->stats);
+    if(app->back==COMMUNITY)community_bests();
     if (app->practice)
         return (0);
     app->new_best = value;
@@ -164,6 +166,7 @@ static void respawn(t_app *app)
     fx_reset();
     community_restart();
     *app->player = cp->player;
+    app->player->noclip=app->noclip;
     app->player->held = 0;
     app->player->buffer = 0;
     app->cam_y = cp->cam_y;
@@ -243,7 +246,7 @@ static void pause_menu(t_app *app)
 {
     DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, Fade(BLACK, 0.65f));
     centered(app->done ? "Level complete!" : "Pause", 80, 60, YELLOW_UI);
-    if(app->noclip) centered(TextFormat("Accuracy %.2f%%   /   No points",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),170,26,ORANGE);
+    if(app->assisted) centered(TextFormat("Accuracy %.2f%%   /   No points",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),170,26,ORANGE);
     else if (app->startpos)
         centered("Startpos: no record saved", 170, 26, ORANGE);
     else if (saved_run(app))
@@ -312,6 +315,12 @@ void play_screen(t_app *app)
         frame_time = 0;
         app->skip_frame = 0;
     }
+    if (!app->done && !p->dead && app->back!=VERIFY && action_pressed(ACT_NOCLIP))
+    {
+        app->noclip = !app->noclip;
+        p->noclip = app->noclip;
+        app->assisted = 1;
+    }
     if (IsKeyPressed(KEY_ESCAPE) && !app->done)
         set_pause(app, !app->paused);
     if (!app->paused && !app->done)
@@ -352,8 +361,8 @@ void play_screen(t_app *app)
     EndMode2D();
     DrawFPS(10, 10);
     hud(app, player_x);
-    if(app->noclip)
-        text_draw(TextFormat("NOCLIP   Accuracy %.2f%%",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),24,115,25,YELLOW_UI);
+    if(app->assisted)
+        text_draw(TextFormat("NOCLIP %s   Accuracy %.2f%%   /   Unranked",app->noclip?"ON":"OFF",100.0*(app->ticks-app->unsafe_ticks)/(app->ticks?app->ticks:1)),24,115,25,YELLOW_UI);
     // a la fin du niveau, le record s'affiche seul avant le menu
     if (app->new_best && GetTime() - app->best_time > 1.5)
         app->new_best = 0;

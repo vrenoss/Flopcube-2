@@ -64,6 +64,38 @@ static Rectangle object_bounds(t_obj *o)
     return obj_rect(o->x, o->y, o->w, obj_def(o->type)->img, o->rot);
 }
 
+// Rotate the visual bounds, including long and offset sprites. The anchor
+// is the centre of the base cell because obj_rect rotates around that point.
+static void rotate_selection(t_lvl *lvl,int turn)
+{
+    double left=1e20,top=1e20,right=-1e20,bottom=-1e20;
+    for(size_t i=0;i<lvl->nb_obj;i++){
+        t_obj *o=lvl->objs[i];
+        if(!o->selected)continue;
+        Rectangle r=object_bounds(o);
+        left=fmin(left,r.x);top=fmin(top,r.y);
+        right=fmax(right,r.x+r.width);bottom=fmax(bottom,r.y+r.height);
+    }
+    double cx=(left+right)/2,cy=(top+bottom)/2,sign=turn==1?1:-1;
+    // Validate the entire transformation before changing any object.
+    for(int pass=0;pass<2;pass++){
+        for(size_t i=0;i<lvl->nb_obj;i++){
+            t_obj *o=lvl->objs[i];
+            if(!o->selected)continue;
+            double h=o->w/2;
+            double x=cx-sign*(o->y+h-cy)-h;
+            double y=cy+sign*(o->x+h-cx)-h;
+            if(x<-.01 || y+o->w>GROUND_Y+.01){
+                celebrate("Outside level");return;
+            }
+            if(pass){
+                o->x=fmax(0,x);o->y=fmin(y,GROUND_Y-o->w);
+                o->rot=obj_rotate(o->rot,turn);
+            }
+        }
+    }
+}
+
 // deplace la selection de (dx, dy) cases, sans sortir du niveau
 static void move_selection(t_lvl *lvl, double dx, double dy)
 {
@@ -523,10 +555,14 @@ void editor_screen(t_app *app)
     {
         int turn = shift ? 3 : 1;
 
-        for (size_t i = 0; i < app->lvl->nb_obj; i++)
-            if (app->lvl->objs[i]->selected)
-                app->lvl->objs[i]->rot = obj_rotate(app->lvl->objs[i]->rot, turn);
-        if (!selected)
+        if (selected>1)
+            rotate_selection(app->lvl,turn);
+        else if(selected){
+            for(size_t i=0;i<app->lvl->nb_obj;i++)
+                if(app->lvl->objs[i]->selected)
+                    app->lvl->objs[i]->rot=obj_rotate(app->lvl->objs[i]->rot,turn);
+        }
+        else
             app->rot = obj_rotate(app->rot, turn);
     }
     int mirror = 0;

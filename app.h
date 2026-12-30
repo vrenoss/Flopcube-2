@@ -34,7 +34,7 @@ typedef enum e_screen { MENU, SELECT, NAMING, EDITOR, PLAY, KEYS_MENU, COMMUNITY
 
 typedef struct s_app
 {
-    int noclip, ticks, unsafe_ticks;
+    int noclip, assisted, ticks, unsafe_ticks;
     t_screen    screen;
     t_screen    back;           // ecran ou revenir apres une partie
     t_assets    assets;

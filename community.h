@@ -3,6 +3,7 @@
 #include "app.h"
 void community_open(t_app *a);
 void community_screen(t_app *a);
+void community_bests(void);
 void community_close(void);
 void community_record(int down);
 void community_restart(void);
