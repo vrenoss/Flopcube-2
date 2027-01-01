@@ -1,5 +1,6 @@
 #include "effects.h"
 #include <math.h>
+#include <stdlib.h>
 #include "slope.h"
 #include "collision.h"
 #include "raylib.h"
@@ -25,6 +26,17 @@ static Rectangle player_blue(t_player *p)
     margin = (p->size - s) / 2;
 
     return (Rectangle){p->x + margin, p->y + margin, s, s};
+}
+
+void capture_trail(t_lvl *l,t_player *p){
+    if(l->trail_n+2>l->trail_cap){
+        size_t cap=l->trail_cap?2*l->trail_cap:1024;
+        Rectangle *buf=realloc(l->trail,cap*sizeof *buf);
+        if(!buf)return;
+        l->trail=buf;l->trail_cap=cap;
+    }
+    l->trail[l->trail_n++]=player_red(p);
+    l->trail[l->trail_n++]=player_blue(p);
 }
 
 static Rectangle obj_box(t_obj *o)
@@ -148,7 +160,7 @@ static int joined(t_lvl *lvl, t_obj *o, Slope s, int right)
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
         t_obj *other = lvl->objs[i];
-        if (other == o || obj_def(other->type)->kind != KIND_SLOPE
+        if (other->angle || other == o || obj_def(other->type)->kind != KIND_SLOPE
             || fabs(other->x - end.x) > 3 * other->w)
             continue;
         Slope n = slope_shape(obj_box(other), other->type, other->rot);
@@ -207,7 +219,7 @@ static void ride_slopes(t_player *p, t_lvl *lvl)
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
         t_obj *o = lvl->objs[i];
-        if (cx < o->x - 2 * o->w || cx > o->x + 3 * o->w
+        if (o->angle || cx < o->x - 2 * o->w || cx > o->x + 3 * o->w
             || obj_def(o->type)->kind != KIND_SLOPE)
             continue;
         Slope s = slope_shape(obj_box(o), o->type, o->rot);
@@ -278,10 +290,68 @@ static void collide_slope(t_player *p, Slope s, double margin)
     }
 }
 
+// Intersect the actual rotated polygon with a vertical strip. The blue
+// strip detects lethal contacts, while the full width supports landings.
+static int polygon(t_obj *o,Rectangle b,Vector2 *v){
+    Rectangle r=obj_rect(o->x,o->y,o->w,obj_def(o->type)->img,o->rot);
+    double cx=r.x+r.width*.5,cy=r.y+r.height*.5;
+    double c=cos(o->angle*DEG2RAD),s=sin(o->angle*DEG2RAD);
+    int n=4;
+    if(obj_def(o->type)->kind==KIND_SLOPE){
+        Slope sl=slope_shape(b,o->type,o->rot);
+        v[0]=sl.left;v[1]=sl.right;v[2]=sl.corner;n=3;
+    }else{
+        v[0]=(Vector2){b.x,b.y};
+        v[1]=(Vector2){b.x+b.width,b.y};
+        v[2]=(Vector2){b.x+b.width,b.y+b.height};
+        v[3]=(Vector2){b.x,b.y+b.height};
+    }
+    for(int i=0;i<n;i++){
+        double x=v[i].x-cx,y=v[i].y-cy;
+        v[i]=(Vector2){cx+c*x-s*y,cy+s*x+c*y};
+    }
+    return n;
+}
+static Rectangle strip(Vector2 *v,int n,Rectangle r){
+    double lo=1e30,hi=-1e30;
+    for(int i=0;i<n;i++){
+        Vector2 a=v[i],b=v[(i+1)%n];
+        if(a.x>b.x){Vector2 tmp=a;a=b;b=tmp;}
+        if(b.x<=r.x || a.x>=r.x+r.width)continue;
+        double y1=a.y,y2=b.y;
+        if(b.x>a.x){
+            double slope=(b.y-a.y)/(b.x-a.x);
+            y1+=fmax(0,r.x-a.x)*slope;
+            y2-=fmax(0,b.x-r.x-r.width)*slope;
+        }
+        lo=fmin(lo,fmin(y1,y2));hi=fmax(hi,fmax(y1,y2));
+    }
+    if(hi<=lo)return (Rectangle){0};
+    return (Rectangle){r.x,lo,r.width,hi-lo};
+}
+static void rotated_contact(t_player *p,t_obj *o,Rectangle box,double margin){
+    const t_def *d=obj_def(o->type);
+    Vector2 v[4];
+    int n=polygon(o,box,v);
+    int solid=d->kind==KIND_SOLID || d->kind==KIND_SLOPE;
+    Rectangle r=solid && !d->deadly?player_blue(p):player_red(p);
+    Rectangle slice=strip(v,n,r);
+    if(slice.width && CheckCollisionRecs(r,slice)){
+        if(solid)kill_player(p);
+        else trigger(p,o,box);
+    }else if(solid && !d->deadly && p->mode!=MODE_WAVE){
+        Rectangle surface=strip(v,n,(Rectangle){p->x,p->y,p->size,p->size});
+        if(surface.width)land(p,surface,margin);
+    }
+}
+
 void check_collisions(t_player *p, t_lvl *lvl)
 {
     double margin = p->size * (1 - BLUE_RATIO) / 2;
-    double top = 0;
+    scene_step(lvl,p->x+p->size*.5);
+    t_lvl local=collision_view(lvl,p->x,p->y,p->size);
+    double top=ceiling_y(lvl);
+    lvl=&local;
 
     ride_slopes(p, lvl);
 
@@ -299,6 +369,11 @@ void check_collisions(t_player *p, t_lvl *lvl)
         if (box.width<=0 || box.height<=0) continue;
         if (o->y < top)
             top = o->y;
+        if(o->angle && !IS_SAW(o->type)){
+            rotated_contact(p,o,box,margin);
+            if(p->dead)return;
+            continue;
+        }
         if (obj_def(o->type)->kind == KIND_SLOPE)
         {
             collide_slope(p, slope_shape(box, o->type, o->rot), margin);
@@ -314,7 +389,10 @@ void check_collisions(t_player *p, t_lvl *lvl)
         }
         if (obj_def(o->type)->deadly)
         {
-            if (CheckCollisionRecs(player_red(p), box))
+            bool hit=IS_SAW(o->type)?
+                CheckCollisionCircleRec((Vector2){o->x+o->w/2,o->y+o->w/2},box.width*.5,player_red(p)):
+                CheckCollisionRecs(player_red(p),box);
+            if (hit)
             {
                 kill_player(p);
                 if(p->dead)return;
@@ -366,6 +444,18 @@ void draw_obj_hitboxes(t_lvl *lvl, double camera)
         t_obj *o = lvl->objs[i];
         Rectangle box = obj_box(o);
 
+        if(box.width<=0 || o->disabled)continue;
+        if(IS_SAW(o->type)){
+            DrawCircleLinesV((Vector2){o->x+o->w/2-camera,o->y+o->w/2},box.width*.5,RED);
+            continue;
+        }
+        if(o->angle){
+            Vector2 v[4];
+            int n=polygon(o,box,v);
+            for(int k=0;k<n;k++)v[k].x-=camera;
+            for(int k=0;k<n;k++)DrawLineEx(v[k],v[(k+1)%n],2,obj_def(o->type)->deadly?RED:BLUE);
+            continue;
+        }
         box.x -= camera;
         if (obj_def(o->type)->kind == KIND_SLOPE)
         {

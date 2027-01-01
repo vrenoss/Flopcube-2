@@ -11,13 +11,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <time.h>
 
-enum { LIST=1, AUTH, PLAY_MAP, POST_MAP, ACTION, DOWNLOAD, PROFILE, FRIEND, SCORE, SYNC_SAVE, COMMENTS, WRITE_COMMENT };
+enum { LIST=1, AUTH, PLAY_MAP, POST_MAP, ACTION, DOWNLOAD, PROFILE, FRIEND, SCORE, SYNC_SAVE, COMMENTS, WRITE_COMMENT, LEVEL_RANK };
 enum { HOME=11, ACCOUNT };
 static const char *tabs[]={"all","approved","popular","mine","mod","","","friends","all","all"};
 static const char *labels[]={"Recent","Approved","Popular","Published","Review","Publish","Downloads","Friends feed","Profiles","Creator","Ranks"};
 static char login[25],password[97],query[40],session[80],account[25],msg[160];
 static int mod,tab,page,focus,filter,selected=-1,rate=5,quality=3,creator_board,mode,vid;
+static cJSON *board_rows;
+static int board_open,board_tab,board_page,day_best;
+static time_t best_day;
 static cJSON *rows,*profile,*comments;
 static int discussion, comment_page, lid, sync_page, sync_failed;
 static char draft[300];
@@ -48,9 +52,9 @@ static void load_bests(void){
 static CURLM *multi;
 static CURL *req;
 static struct curl_slist *headers;
-static char reply[160000];
+static char reply[2000001];
 static size_t received;
-static unsigned char keys[432000],snapshot[97000],packet[540000];
+static unsigned char keys[432000],snapshot[2000001],packet[2450000];
 static int length,ready,bytes,return_publish;
 static const char *custom_error;
 static char title[32],path[512];
@@ -80,6 +84,7 @@ void community_close(void)
     release();
     clear_batch();
     cJSON_Delete(comments);comments=NULL;
+    cJSON_Delete(board_rows);board_rows=NULL;
     if(multi){curl_multi_cleanup(multi);curl_global_cleanup();multi=NULL;}
     cJSON_Delete(profile);profile=NULL;
     cJSON_Delete(rows);rows=NULL;
@@ -277,6 +282,7 @@ static void poll_request(t_app *a)
     }
     cJSON *r=cJSON_Parse(reply);
     if(!r){note("Invalid response");return;}
+    if(mode==LEVEL_RANK){board_rows=r;return;}
     if(mode==COMMENTS){comments=r;return;}
     if(mode==WRITE_COMMENT){
         draft[0]=0;comment_page=0;cJSON_Delete(r);fetch_comments();return;
@@ -297,6 +303,7 @@ static void poll_request(t_app *a)
     if(mode==PROFILE){cJSON_Delete(profile);profile=r;return;}
     if(mode==FRIEND){cJSON_Delete(r);fetch_profile();return;}
     if(mode==SCORE){
+        if(num(r,"score")>day_best)day_best=num(r,"score");
         snprintf(reward,sizeof reward,"+%d Flop Points",num(r,"earned"));
         cJSON_Delete(r);return;
     }
@@ -346,7 +353,8 @@ static const char *prepare_map(const char *file,const t_lvl *l)
     snprintf(title,sizeof title,"%s",name);
     snprintf(path,sizeof path,"%s",file);
     bytes=read_map(snapshot);
-    if(bytes<24 || (snapshot[4]!=5 && snapshot[4]!=6)){
+    if(!bytes)return "Cannot read level or file exceeds 2 MB";
+    if(bytes<24 || (snapshot[4]!=5 && snapshot[4]!=6 && snapshot[4]!=7 && snapshot[4]!=8)){
         bytes=0;
         return "Save this level again in the editor before verifying";
     }
@@ -404,7 +412,18 @@ int custom_verified(const t_app *a)
     return a->back==SELECT && a->custom && ready && !strcmp(path,a->lvl_path);
 }
 
+void submit_score(t_app *a,int value){
+    if(a->back!=COMMUNITY || !online_card || !*session || a->practice ||
+       a->assisted || a->noclip || a->startpos || length<1 || length>(int)sizeof keys)return;
+    time_t day=time(NULL)/86400;
+    if(day!=best_day){best_day=day;day_best=0;}
+    if(value<=day_best && value<100)return;
+    if(req && mode==SCORE)release();
+    send_request(SCORE,TextFormat("/finish/run/%d",vid),keys,length);
+}
+
 void community_finish(t_app *a){
+    if(a->back==COMMUNITY){submit_score(a,100);return;}
     int custom=a->back==SELECT && a->custom;
     if(a->back==VERIFY || custom){
         ready=0;
@@ -422,9 +441,7 @@ void community_finish(t_app *a){
     if(a->back!=VERIFY){
         if(!a->practice && !a->assisted && !a->startpos && *session && card_rating &&
            length>0 && length<=(int)sizeof keys){
-            if(a->back==COMMUNITY && online_card)
-                send_request(SCORE,TextFormat("/finish/rated/%d",vid),keys,length);
-            else if(a->back==SELECT && !a->custom){
+            if(a->back==SELECT && !a->custom){
                 char *name=curl_easy_escape(NULL,GetFileNameWithoutExt(a->lvl_path),0);
                 if(name)send_request(SCORE,TextFormat("/finish/official/%s",name),keys,length);
                 curl_free(name);
@@ -606,6 +623,41 @@ static void comment_panel(void)
     if(count>5 && btn(1068,635,150,"Older",0)){comment_page++;fetch_comments();}
 }
 
+static void fetch_board(int category,int page_num){
+    const char *tabs[]={"global","friends","daily"};
+    board_open=1;board_tab=category;board_page=page_num;
+    cJSON_Delete(board_rows);board_rows=NULL;
+    send_request(LEVEL_RANK,TextFormat("/board/%d?tab=%s&page=%d",vid,tabs[category],page_num),NULL,0);
+}
+static void level_ranks(void){
+    const char *labels[]={"Global","Friends","Daily (UTC)"};
+    cJSON *row=cJSON_GetArrayItem(rows,selected);
+    panel((Rectangle){172,73,936,604},DARK_BG);
+    fit(TextFormat("%s    /    v%d",str(row,"title"),num(row,"rev")),220,96,810,33,YELLOW_UI);
+    for(int i=0;i<3;i++)
+        if(btn(217+287*i,153,269,labels[i],board_tab==i)){
+            if(i==1 && !*session){note("Log in for friends");return;}
+            fetch_board(i,0);return;
+        }
+    if(*msg)fit(msg,220,207,800,19,ORANGE);
+    int total=cJSON_GetArraySize(board_rows);
+    if(!total && !*msg)text_draw("No verified attempts yet",420,352,28,WHITE);
+    for(int i=0;i<8 && i<total;i++){
+        cJSON *entry=cJSON_GetArrayItem(board_rows,i);
+        int score=num(entry,"score"),y=242+i*43;
+        Color color=!strcmp(account,str(entry,"name"))?YELLOW_UI:WHITE;
+        text_draw(TextFormat("#%d",board_page*8+i+1),232,y,22,color);
+        text_draw(str(entry,"name"),343,y,22,color);
+        DrawRectangle(730,y+8,190,10,GRAY);
+        DrawRectangle(730,y+8,190*score/100,10,score==100?LIME:SKYBLUE);
+        text_draw(TextFormat("%d%%",score),958,y,22,color);
+    }
+    if(btn(217,607,238,"Back",0)||IsKeyPressed(KEY_ESCAPE)){
+        board_open=0;options=1;note("");return;
+    }
+    if(board_page && btn(534,607,233,"Previous",0))fetch_board(board_tab,board_page-1);
+    if(total>8 && btn(817,607,238,"Next",0))fetch_board(board_tab,board_page+1);
+}
 static void details(void){
     cJSON *r=cJSON_GetArrayItem(rows,selected);
     if(!r)return;
@@ -616,6 +668,7 @@ static void details(void){
     if(!num(r,"hidden")){
         if(btn(847,290,172,"Play",1))send_request(PLAY_MAP,TextFormat("/play/%d",vid),NULL,0);
         if(btn(1030,290,176,"Download",0))send_request(DOWNLOAD,TextFormat("/play/%d",vid),NULL,0);
+        if(btn(370,565,250,"Leaderboard",0)){fetch_board(0,0);return;}
         if(btn(370,515,250,"Comments",1)){open_comments(r);return;}
         if(*session && btn(847,340,104,"Like",0))act("like");
         if(*session && btn(958,340,125,"Dislike",0))act("dislike");
@@ -709,7 +762,7 @@ static void rankings(void)
 
 static void navigate(int dest)
 {
-    page=filter=focus=options=discussion=0;
+    board_open=page=filter=focus=options=discussion=0;
     selected=-1;query[0]=0;note("");
     if(dest==8){
         tab=8;parent_tab=HOME;
@@ -819,6 +872,7 @@ void community_screen(t_app *a){
         }
         return;
     }
+    if(board_open){level_ranks();return;}
     if(discussion){comment_panel();return;}
     if(options){
         cJSON *r=cJSON_GetArrayItem(rows,selected);
@@ -930,7 +984,7 @@ static void profile_panel(void)
 static int seconds;
 void open_card(t_app *a,t_screen back,int online)
 {
-    online_card=online;
+    online_card=online;day_best=0;
     if(back==SELECT && a->custom){
         custom_error=prepare_map(a->lvl_path,a->lvl);
         if(!custom_error)restore_replay();
@@ -988,6 +1042,7 @@ void level_card(t_app *a)
     else centered(a->noclip?"Training only   /   No records or points":!card_rating?"No points for this level":
         *session?"First verified clear only":"Log in before playing to earn points",442,21,RAYWHITE);
     centered(TextFormat("Best   %d%%",card_best),480,22,YELLOW_UI);
+    if(r && btn(784,589,230,"Leaderboard",0)){a->screen=COMMUNITY;fetch_board(0,0);return;}
     if(r && btn(470,589,294,"Comments",0)){
         a->screen=COMMUNITY;open_comments(r);return;
     }

@@ -50,6 +50,7 @@ static void spawn(t_app *app)
     reset_player(app->player);
     app->assisted=app->player->noclip=app->noclip;
     app->ticks=app->unsafe_ticks=0;
+    scene_reset(app->lvl);
     reset_objs(app->lvl);
     reset_camera(app);
     app->startpos = start != NULL;
@@ -65,6 +66,12 @@ static void spawn(t_app *app)
     if (!start)
         return ;
     app->level_time = apply_startpos(app->player, app->lvl, start);
+    // Reconstruct earlier triggers using the same speed-portal assumption as StartPos.
+    if(app->level_time>0 && app->level_time<1800){
+        double size=app->player->base_size;
+        for(int tick=1;tick<=app->level_time*PHYSICS_HZ;tick++)
+            scene_step(app->lvl,x_at_time(app->lvl,size,tick*PHYSICS_DT)+size*.5);
+    }
     snap_camera(app);
 }
 
@@ -143,7 +150,7 @@ static void place_checkpoint(t_app *app)
     }
     cp = &app->cps[app->nb_cps++];
     *cp = (t_checkpoint){*app->player, used, app->cam_y, app->cam_goal,
-        app->level_time};
+        scene_time(app->lvl),app->level_time};
 }
 
 // apres une mort : dernier checkpoint en practice, sinon le debut
@@ -173,6 +180,8 @@ static void respawn(t_app *app)
     app->cam_goal = cp->cam_goal;
     for (size_t i = 0; i < app->lvl->nb_obj; i++)
         app->lvl->objs[i]->used = cp->used[i];
+    scene_restore(app->lvl,cp->tick);
+    app->ticks=0;
     app->level_time = cp->time;
     sync_music(app);
 }
@@ -199,6 +208,10 @@ static void physics_step(t_app *app)
     community_record(p->held);
     p->contact=0;
     check_collisions(p, app->lvl);
+    if(app->back==EDITOR){
+        if(!app->ticks)app->lvl->trail_n=0;
+        if(app->ticks%12==0 || p->dead)capture_trail(app->lvl,p);
+    }
     app->ticks++; app->unsafe_ticks+=p->contact;
     fx_player(p, was_grounded);
     if (p->dead)
@@ -206,6 +219,7 @@ static void physics_step(t_app *app)
         // la musique se coupe a la mort et reprend au bon endroit
         music_stop();
         // on laisse le temps de voir le nouveau record
+        submit_score(app,percent(app,p->x));
         if (record(app, percent(app, p->x)))
             p->dead = PHYSICS_HZ * 3 / 2;
     }
@@ -234,6 +248,7 @@ static void centered(const char *text, int y, int size, Color color)
 static void leave_play(t_app *app)
 {
     clear_checkpoints(app);
+    scene_free(app->lvl);
     app->screen = app->back == VERIFY ? COMMUNITY : app->back;
 }
 
@@ -362,18 +377,28 @@ void play_screen(t_app *app)
     Camera2D camera = play_camera(app, player_x, player_y,
             app->paused ? 0 : frame_time);
 
-    Color tint=level_color(app->lvl,player_x+p->size/2);
+    Color tint=scene_color(app->lvl,player_x+p->size/2);
     DrawRectangle(0,0,SCREEN_X,SCREEN_Y,tint);
     draw_background(app,player_x,tint);
     BeginMode2D(camera);
     draw_bounds(app, player_x);
-    draw_visible(app->lvl, &app->assets, player_x-PLAYER_SCREEN_X, SCREEN_X);
+    double left=player_x-PLAYER_SCREEN_X;
+    t_lvl view=nearby(app->lvl,left,left+SCREEN_X,1);
+    size_t visible=0;
+    for(size_t i=0;i<view.nb_obj;i++){
+        t_obj *o=view.objs[i];
+        if(o->y+3*o->w>=app->cam_y-GROUND_Y && o->y-2*o->w<=app->cam_y-GROUND_Y+SCREEN_Y)
+            view.objs[visible++]=o;
+    }
+    view.nb_obj=visible;
+    draw_pass(&view,&app->assets,0,app->level_time);
     draw_checkpoints(app);
     fx_draw();
     if (!p->dead)
         draw_player(p, &app->assets, alpha);
+    draw_pass(&view,&app->assets,1,app->level_time);
     if (app->hitboxes)
-        draw_hitboxes(p, app->lvl, alpha);
+        draw_hitboxes(p, &view, alpha);
     EndMode2D();
     if (show_fps()) DrawFPS(10, 10);
     hud(app, player_x);

@@ -5,7 +5,8 @@
 // One input byte per fixed physics step. No window, audio or user input.
 int main(int argc, char **argv)
 {
-    if (argc != 3) return 2;
+    int ranked=argc==4 && !strcmp(argv[3],"rank");
+    if (argc != 3 && !ranked) return 2;
     t_lvl *l = load_lvl(argv[1]);
     FILE *f = fopen(argv[2],"rb");
     if (!l || !f || !l->nb_obj || find_startpos(l)) return 2;
@@ -20,6 +21,7 @@ int main(int argc, char **argv)
         set_mode(p,l->start_mode,p->y+p->size/2);
         p->on_ground=1;
     }
+    scene_reset(l);
     int key;
     while ((key=fgetc(f))!=EOF){
         if(key>1) return 2;
@@ -29,10 +31,19 @@ int main(int argc, char **argv)
         if(!key) p->buffer=0;
         p->held=key;
         check_collisions(p,l);
-        if(p->dead) return 1;
+        if(p->dead){
+            if(!ranked || fgetc(f)!=EOF)return 1;
+            int progress=(int)(100*(p->x-PLAYER_SCREEN_X)/(end-PLAYER_SCREEN_X));
+            printf("%d\n",progress<100?progress:99);
+            return 0;
+        }
         update_rotation(p);
         if(p->held) player_jump(p);
-        if(p->x>end) return fgetc(f)==EOF ? 0 : 1;
+        if(p->x>end){
+            if(fgetc(f)!=EOF)return 1;
+            if(ranked)puts("100");
+            return 0;
+        }
     }
     return 1;
 }

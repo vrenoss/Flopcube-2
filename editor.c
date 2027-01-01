@@ -26,27 +26,30 @@ static int mouse_on_grid(void)
 
 static int count_selected(t_lvl *lvl)
 {
+    if(lvl->selected_count>=0)return lvl->selected_count;
     int n = 0;
 
     for (size_t i = 0; i < lvl->nb_obj; i++)
         n += lvl->objs[i]->selected;
-    return n;
+    return lvl->selected_count=n;
 }
 
 static void clear_selection(t_lvl *lvl)
 {
+    lvl->selected_count=0;
     for (size_t i = 0; i < lvl->nb_obj; i++)
         lvl->objs[i]->selected = 0;
 }
 
 static void delete_selection(t_lvl *lvl)
 {
+    invalidate(lvl);
     size_t kept = 0;
 
     for (size_t i = 0; i < lvl->nb_obj; i++)
     {
         if (lvl->objs[i]->selected)
-            free(lvl->objs[i]);
+            obj_free(lvl->objs[i]);
         else
             lvl->objs[kept++] = lvl->objs[i];
     }
@@ -68,6 +71,7 @@ static Rectangle object_bounds(t_obj *o)
 // is the centre of the base cell because obj_rect rotates around that point.
 static void rotate_selection(t_lvl *lvl,int turn)
 {
+    invalidate(lvl);
     double left=1e20,top=1e20,right=-1e20,bottom=-1e20;
     for(size_t i=0;i<lvl->nb_obj;i++){
         t_obj *o=lvl->objs[i];
@@ -99,6 +103,8 @@ static void rotate_selection(t_lvl *lvl,int turn)
 // deplace la selection de (dx, dy) cases, sans sortir du niveau
 static void move_selection(t_lvl *lvl, double dx, double dy)
 {
+    if((!dx&&!dy)||!count_selected(lvl))return;
+    invalidate(lvl);
     double b = screen_pos_x(100);
 
     for (size_t i = 0; i < lvl->nb_obj; i++)
@@ -139,18 +145,24 @@ static void select_objs(t_app *app)
 
     if (!IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
         return ;
-    if (!click)
-        clear_selection(app->lvl);
-    for (size_t i = 0; i < app->lvl->nb_obj; i++)
-    {
-        t_obj *o = app->lvl->objs[i];
-        Rectangle point = {end.x, end.y, 0.01f, 0.01f};
-
-        if (click && object_hit(o, point))
-            o->selected = !o->selected;
-        else if (!click && object_hit(o, r))
-            o->selected = 1;
+    t_lvl *l=app->lvl;
+    if(!click && !IsKeyDown(KEY_LEFT_SHIFT) && !IsKeyDown(KEY_RIGHT_SHIFT))clear_selection(l);
+    t_obj *hit=NULL;
+    Rectangle point={end.x,end.y,.01f,.01f};
+    for(size_t i=0;i<l->nb_obj;i++){
+        t_obj *o=l->objs[i];
+        if(!editable(l,o)||!object_hit(o,click?point:r))continue;
+        if(!click)o->selected=1;
+        else if(!hit||o->z>=hit->z)hit=o;
     }
+    if(hit){
+        hit->selected=!hit->selected;
+        if(hit->link)for(size_t i=0;i<l->nb_obj;i++){
+            t_obj *o=l->objs[i];
+            if(o->link==hit->link && editable(l,o))o->selected=hit->selected;
+        }
+    }
+    select_links(l);
     app->selecting = 0;
 }
 
@@ -220,14 +232,16 @@ static void erase(t_app *app, Vector2 mouse, double x, double y)
         return ;
     last_x = x;
     last_y = y;
-    for (size_t i = lvl->nb_obj; i-- > 0;)
-    {
-        t_obj *o = lvl->objs[i];
+    t_lvl view=nearby(lvl,mouse.x,mouse.x,1);
+    for(size_t k=view.nb_obj;k-->0;){
+        t_obj *o=view.objs[k];
+        size_t i=o->order;
 
         // l'objet sous la souris, meme decale
-        if (!object_hit(o, (Rectangle){mouse.x, mouse.y, 0.01f, 0.01f}))
+        if (!editable(lvl,o) || !object_hit(o, (Rectangle){mouse.x, mouse.y, 0.01f, 0.01f}))
             continue ;
-        free(o);
+        invalidate(lvl);
+        obj_free(o);
         // on garde l'ordre : il donne l'ordre d'affichage
         for (size_t j = i + 1; j < lvl->nb_obj; j++)
             lvl->objs[j - 1] = lvl->objs[j];
@@ -259,21 +273,23 @@ static void paint(t_app *app, int erasing)
     {
         t_obj *o = lvl->objs[i];
 
-        if (fabs(o->x - x) < 1 && fabs(o->y - y) < 1
+        if (o->layer==(lvl->filter?lvl->filter-1:0) && fabs(o->x - x) < 1 && fabs(o->y - y) < 1
             && o->type == app->tool && o->rot == app->rot)
             return ;
     }
-    add_obj(create_obj(x, y, b, app->tool, app->rot), lvl);
+    t_obj *o=create_obj(x,y,b,app->tool,app->rot);
+    if(o&&lvl->filter)o->layer=lvl->filter-1;
+    add_obj(o,lvl);
 }
 
 // montre le sol et le plafond que donnera chaque portail de mode
-static void draw_bands(t_app *app)
+static void draw_bands(t_lvl *view)
 {
     double b = screen_pos_x(100);
 
-    for (size_t i = 0; i < app->lvl->nb_obj; i++)
+    for (size_t i = 0; i < view->nb_obj; i++)
     {
-        t_obj *o = app->lvl->objs[i];
+        t_obj *o = view->objs[i];
         t_kind kind = obj_def(o->type)->kind;
         double low;
         double high;
@@ -312,12 +328,21 @@ static void draw_level(t_app *app)
 
     BeginMode2D(camera);
     draw_grid(app);
-    draw_bands(app);
-    draw_visible(app->lvl,&app->assets,app->scroll,SCREEN_X/app->edit_zoom);
-    for (size_t i = 0; i < app->lvl->nb_obj; i++)
-    {
-        t_obj *o = app->lvl->objs[i];
-
+    t_lvl *l=app->lvl;
+    double right=app->scroll+SCREEN_X/app->edit_zoom;
+    t_lvl view=nearby(l,app->scroll-screen_pos_x(1200),right,1);
+    draw_bands(&view);
+    for(size_t i=0;i<view.nb_obj;i++){
+        t_obj *o=view.objs[i];
+        float fade=editable(l,o)?1:.18f;
+        if(o->x+3*o->w<app->scroll)continue;
+        if(!IS_EVENT(o->type) && o->type!=OBJ_COLOR &&
+           (o->y-2*o->w>camera.target.y || o->y+3*o->w<camera.target.y-TOOLBAR_Y/camera.zoom))continue;
+        if(o->type!=OBJ_COLOR)draw_instance(o,&app->assets,fade,0);
+        if(IS_EVENT(o->type)){
+            DrawLine(o->x,o->y,o->x,GROUND_Y,Fade(YELLOW_UI,fade*.65f));
+            text_draw(TextFormat("%d",o->target),o->x,o->y-20,18,Fade(WHITE,fade));
+        }
         if (o->type == OBJ_COLOR)
         {
             DrawRectangleRec(object_bounds(o), BLACK);
@@ -326,15 +351,15 @@ static void draw_level(t_app *app)
             DrawCircle(o->x+o->w*.5,o->y+o->w*.5,o->w*.23,BLACK);
             DrawCircle(o->x+o->w*.5,o->y+o->w*.5,o->w*.15,WHITE);
         }
-        if (o->type == OBJ_STARTPOS)
-            draw_obj(o->type, o->rot, o->x, o->y, o->w, &app->assets);
     }
-    if (app->hitboxes)
-        draw_obj_hitboxes(app->lvl, 0);
-    for (size_t i = 0; i < app->lvl->nb_obj; i++)
-    {
-        t_obj *o = app->lvl->objs[i];
-
+    if(app->hitboxes)draw_obj_hitboxes(&view,0);
+    for(size_t i=0;i<l->trail_n;i++){
+        Rectangle box=l->trail[i];
+        if(box.x+box.width>=app->scroll && box.x<=right)
+            DrawRectangleLinesEx(box,1.5,Fade(i%2?SKYBLUE:RED,i+2>=l->trail_n?1:.36));
+    }
+    for(size_t i=0;i<view.nb_obj;i++){
+        t_obj *o=view.objs[i];
         if (o->selected)
             DrawRectangleLinesEx(object_bounds(o), 4, ORANGE);
     }
@@ -369,7 +394,7 @@ static void ghost(t_app *app)
 
 int editor_unsaved(t_app *app)
 {
-    return (lvl_hash(app->lvl) != app->saved_hash);
+    return history_unsaved(app);
 }
 
 static int save_level(t_app *app)
@@ -447,6 +472,7 @@ static void level_options(t_app *app)
 
     if (step)
     {
+        invalidate(app->lvl);
         music_next(app->lvl->music, step);
         app->preview = 0;
     }
@@ -509,6 +535,7 @@ static void playhead(t_app *app)
 // Scale around the bottom left so objects on the floor stay grounded.
 static void scale_selection(t_lvl *lvl, int delta)
 {
+    invalidate(lvl);
     double b = screen_pos_x(100);
     for (size_t i=0; i<lvl->nb_obj; ++i)
     {
@@ -542,7 +569,17 @@ static void toolbar(t_app *a)
     }
     int n=count_selected(l);
     text_draw(TextFormat("%d selected    /    %d objects",n,(int)l->nb_obj),343,548,20,WHITE);
-    text_draw(a->editing?"Shift: add to selection     R: rotate":"Shift + drag to edit a selection",788,547,20,YELLOW_UI);
+    int step=IsKeyDown(KEY_LEFT_SHIFT)?10:1,filter=l->filter;
+    if(gd_button((Rectangle){712,540,48,40},"-",22,0))filter-=step;
+    if(gd_button((Rectangle){764,540,157,40},filter?TextFormat("Layer %d",filter-1):"Layer: All",19,0))filter=0;
+    if(CheckCollisionPointRec(GetMousePosition(),(Rectangle){764,540,157,40}) &&
+        IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))a->level_menu=4;
+    if(gd_button((Rectangle){925,540,48,40},"+",22,0))filter+=step;
+    if(filter!=l->filter){clear_selection(l);n=0;l->filter=fmax(0,fmin(65536,filter));}
+    if(a->editing && n && gd_button((Rectangle){984,540,193,40},"Obj settings",20,0))a->level_menu=3;
+    if(a->editing && n && gd_button((Rectangle){1185,540,70,40},"",18,0))link_selection(l);
+    if(a->editing && n && a->assets.objs[TEX_LOCK].id)
+        draw_texture_rect(a->assets.objs[TEX_LOCK],(Rectangle){1206,545,28,30},0,WHITE);
     if(!a->editing){palette(a);return;}
     if(gd_button((Rectangle){16,594,148,46},"Select",20,!a->free_move))a->free_move=0;
     if(gd_button((Rectangle){171,594,148,46},"Free move",20,a->free_move))a->free_move=1;
@@ -556,20 +593,31 @@ static void toolbar(t_app *a)
     for(int k=0;k<4;k++)
         if(gd_button((Rectangle){514+k%2*104,594+k/2*56,98,46},names[k],20,0))
             move_selection(l,move_step(a)*dx[k],move_step(a)*dy[k]);
-    int q=0,colors=0;
-    for(size_t i=0;i<l->nb_obj;i++){
-        t_obj *o=l->objs[i];
-        if(!o->selected)continue;
-        int size=lround(o->w*4/screen_pos_x(100));
-        q=q && q!=size ? -1 : size;
-        colors |= o->type==OBJ_COLOR;
-    }
-    if(gd_button((Rectangle){736,594,55,46},"-",25,0))scale_selection(l,-1);
-    text_draw(!q?"Size":q<0?"Mixed":TextFormat("x%.2f",q*.25),801,606,20,BLACK);
-    if(gd_button((Rectangle){885,594,55,46},"+",25,0))scale_selection(l,1);
-    if(colors && gd_button((Rectangle){736,650,204,46},"BG color",20,0)){
-        a->level_menu=2;
-        a->painting=a->preview=0;
+    if(n){
+        int q=0;
+        for(size_t i=0;i<l->nb_obj;i++)if(l->objs[i]->selected){
+            q=lround(l->objs[i]->w*100/screen_pos_x(100));break;
+        }
+        text_draw(TextFormat("%.2fx",q*.01),802,586,17,BLACK);
+        DrawRectangle(738,618,198,6,DARK_BG);
+        DrawRectangle(734+(q-25)*198/175,609,9,24,BLACK);
+        static int sliding;
+        Vector2 m=GetMousePosition();
+        if(!IsMouseButtonDown(MOUSE_BUTTON_LEFT))sliding=0;
+        if(CheckCollisionPointRec(m,(Rectangle){731,600,212,42}) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))sliding=1;
+        if(sliding){
+            int size=fmax(25,fmin(200,lround(25+(m.x-738)*175/198)));
+            invalidate(l);
+            for(size_t i=0;i<l->nb_obj;i++){
+                t_obj *o=l->objs[i];
+                if(!o->selected)continue;
+                double w=screen_pos_x(size);
+                o->y+=o->w-w;o->w=o->h=w;
+            }
+        }
+        if(gd_button((Rectangle){736,650,204,46},"Color",20,0)){
+            a->level_menu=2;a->painting=a->preview=0;
+        }
     }
     if(gd_button((Rectangle){1110,650,148,46},"Delete",20,0))delete_selection(l);
 }
@@ -578,10 +626,11 @@ static void begin_drag(t_app *a)
 {
     Vector2 m=mouse_world(a);
     Rectangle point={m.x,m.y,.01f,.01f};
-    for(size_t i=a->lvl->nb_obj;i-->0;){
-        t_obj *o=a->lvl->objs[i];
-        if(!object_hit(o,point))continue;
-        if(!o->selected){clear_selection(a->lvl);o->selected=1;}
+    t_lvl view=nearby(a->lvl,m.x,m.x,1);
+    for(size_t i=view.nb_obj;i-->0;){
+        t_obj *o=view.objs[i];
+        if(!editable(a->lvl,o)||!object_hit(o,point))continue;
+        if(!o->selected){clear_selection(a->lvl);o->selected=1;select_links(a->lvl);}
         a->dragging=1;
         a->drag_anchor=m;
         return;
@@ -633,7 +682,9 @@ void editor_screen(t_app *app)
     {
         DrawRectangle(0, 0, SCREEN_X, SCREEN_Y, app->lvl->bg);
         draw_level(app);
-        level_menu(app);
+        if(app->level_menu>=3)object_panel(app);
+        else {level_menu(app);app->lvl->dirty=1;}
+        if(!app->level_menu)history_update(app);
         return ;
     }
     static int help;
@@ -663,6 +714,7 @@ void editor_screen(t_app *app)
             app->preview) || IsKeyPressed(KEY_P))
         toggle_preview(app);
     toolbar(app);
+    if(app->level_menu)return;
     selected=count_selected(app->lvl);
     DrawRectangle(0, 0, SCREEN_X, 70, Fade(BLACK, 0.6f));
     level_options(app);
@@ -676,6 +728,7 @@ void editor_screen(t_app *app)
         if (selected>1)
             rotate_selection(app->lvl,turn);
         else if(selected){
+            invalidate(app->lvl);
             for(size_t i=0;i<app->lvl->nb_obj;i++)
                 if(app->lvl->objs[i]->selected)
                     app->lvl->objs[i]->rot=obj_rotate(app->lvl->objs[i]->rot,turn);
@@ -692,12 +745,15 @@ void editor_screen(t_app *app)
         mirror ^= OBJ_FLIP_Y;
     if (mirror)
     {
+        if(selected)invalidate(app->lvl);
         for (size_t i = 0; i < app->lvl->nb_obj; i++)
             if (app->lvl->objs[i]->selected)
                 app->lvl->objs[i]->rot ^= mirror;
         if (!selected)
             app->rot ^= mirror;
     }
+    if(selected && IsKeyPressed(KEY_EQUAL))scale_selection(app->lvl,1);
+    if(selected && IsKeyPressed(KEY_MINUS))scale_selection(app->lvl,-1);
     if (action_pressed(ACT_DELETE))
         delete_selection(app->lvl);
     int ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
@@ -761,8 +817,8 @@ void editor_screen(t_app *app)
     int test = gd_button((Rectangle){868, 10, 100, 50}, "Test", 24, 0);
 
     text_draw(app->name, 982, 10, 22, RAYWHITE);
-    text_draw(editor_unsaved(app) ? "unsaved" : "saved",
-        982, 38, 20, editor_unsaved(app) ? ORANGE : GREEN);
+    int unsaved=app->lvl->dirty || editor_unsaved(app);
+    text_draw(unsaved?"unsaved":"saved",982,38,20,unsaved?ORANGE:GREEN);
     draw_celebration(app);
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse_on_grid())
     {

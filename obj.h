@@ -37,7 +37,8 @@ typedef enum e_type
     OBJ_SLOPE_2, OBJ_SLOPE_LONG_2,
     OBJ_ORB_GREEN, OBJ_ORB_BLACK, OBJ_MINI, OBJ_FULL,
     OBJ_ORB_RED, OBJ_ORB_PURPLE, OBJ_PAD_RED, OBJ_PAD_PURPLE, OBJ_PORTAL_ROBOT, OBJ_COLOR, OBJ_SPEED_HALF,
-    OBJ_COUNT
+    OBJ_OLD_SAW, OBJ_OLD_PINK, OBJ_OLD_GOLD, OBJ_OLD_FLAT, OBJ_WHITE, OBJ_MOVE, OBJ_ALPHA, OBJ_ROTATE, OBJ_TOGGLE,
+    OBJ_SAW, OBJ_SAW_PINK, OBJ_SAW_GOLD, OBJ_FLAT, OBJ_PIT, OBJ_COUNT
 } t_type;
 
 typedef enum e_kind
@@ -50,6 +51,11 @@ typedef enum e_kind
     KIND_ORB_RED, KIND_ORB_PURPLE, KIND_PAD_RED, KIND_PAD_PURPLE, KIND_PORTAL_ROBOT, KIND_COLOR, KIND_SPEED_HALF
 } t_kind;
 
+typedef struct s_groups {
+    unsigned refs, count;
+    unsigned short ids[];
+} GroupList;
+
 typedef struct s_obj
 {
     double x;
@@ -59,6 +65,12 @@ typedef struct s_obj
     t_type type;
     int rot;
     Color color;
+    int z, layer, group, link;
+    GroupList *extra; // immutable, shared with undo and clipboard copies
+    int target, duration, dx, dy, degrees, pivot, opacity, ease, flags;
+    // Runtime fields, never written to .lvl
+    int order, disabled;
+    double angle, alpha;
     int selected;
     int used;       // deja declenche pendant cet essai
 } t_obj;
@@ -87,4 +99,14 @@ void        draw_obj(t_type type, int rot, double x, double y, double size,
                 t_assets *assets);
 t_obj       *create_obj(double x, double y, double size, t_type type, int rot);
 
+void draw_instance(const t_obj *o, t_assets *assets, float fade, double time);
+#define IS_SAW(t) (((t)>=OBJ_SAW && (t)<=OBJ_SAW_GOLD)||((t)>=OBJ_OLD_SAW && (t)<=OBJ_OLD_GOLD))
+int group_count(const t_obj *o);
+int group_at(const t_obj *o,int i);
+int group_edit(t_obj *o,int id,int add);
+void groups_release(t_obj *o);
+void groups_retain(t_obj *o);
+void obj_free(t_obj *o);
+#define IS_EVENT(t) ((t)>=OBJ_MOVE && (t)<=OBJ_TOGGLE)
+#define EASE_COUNT 13
 #endif

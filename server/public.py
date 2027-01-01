@@ -17,7 +17,7 @@ async def public_limits(request, call_next):
         group = {"/auth/register":"register", "/auth/login":"login"}.get(
             path, "publish" if path.startswith("/publish/") else "write")
         size = request.headers.get("content-length", "")
-        if not size.isascii() or not size.isdecimal() or len(size)>7 or int(size) > (540000 if group=="publish" or path=="/sync" or path.startswith("/finish/") else 2048):
+        if not size.isascii() or not size.isdecimal() or len(size)>7 or int(size) > (2450000 if group=="publish" or path=="/sync" or path.startswith("/finish/") else 2048):
             return Response(status_code=413)
     else:
         return Response(status_code=405)

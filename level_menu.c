@@ -9,7 +9,7 @@
 #define FIELD (Rectangle){600, 250, 200, 56}
 
 // roue des couleurs (teinte = angle, saturation = rayon) et luminosite
-static int color_picker(t_lvl *lvl)
+static int color_picker(t_lvl *lvl,Color original)
 {
     static Texture2D wheel;
     static int drag;    // 1 : roue, 2 : luminosite
@@ -67,7 +67,7 @@ static int color_picker(t_lvl *lvl)
     DrawRectangleLines(150, 490, 120, 50, RAYWHITE);
     if (gd_button((Rectangle){290, 490, 140, 50}, "Default", 22, 0))
     {
-        lvl->bg = BG_DEFAULT;
+        lvl->bg = original;
         return 1;
     }
     return drag != 0;
@@ -137,15 +137,15 @@ void level_menu(t_app *app)
     {
         t_lvl picker = {0};
         int found=0, changed=0;
-        text_draw("Background trigger",145,60,32,YELLOW_UI);
+        text_draw("Selection color",145,60,32,YELLOW_UI);
         for (size_t i=0;i<lvl->nb_obj;i++)
         {
             t_obj *o=lvl->objs[i];
-            if (!o->selected || o->type!=OBJ_COLOR) continue;
+            if (!o->selected) continue;
             if (!found)
             {
                 picker.bg=o->color;
-                changed=color_picker(&picker);
+                changed=color_picker(&picker,o->type==OBJ_COLOR?SKYBLUE:WHITE);
                 found=1;
             }
             if (changed)
@@ -157,7 +157,7 @@ void level_menu(t_app *app)
     }
     text_draw("Level settings", 490, 30, 46, YELLOW_UI);
     text_draw("Background color", 165, 90, 26, RAYWHITE);
-    color_picker(lvl);
+    color_picker(lvl,BG_DEFAULT);
     text_draw("Music (click to change)", 600, 100, 26, RAYWHITE);
     if (gd_button((Rectangle){600, 135, 560, 50}, lvl->music[0]
             ? GetFileNameWithoutExt(lvl->music) : "No music", 24, 0))

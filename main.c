@@ -50,6 +50,7 @@ int main(void)
             int editing = app.screen == EDITOR
                 || (app.screen == PLAY && app.back == EDITOR);
 
+            if(editing && app.screen==PLAY)scene_free(app.lvl);
             if (!editing || !editor_unsaved(&app))
                 break ;
             app.screen = EDITOR;

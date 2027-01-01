@@ -33,6 +33,9 @@ with closing(db()) as c:
     CREATE INDEX IF NOT EXISTS comment_order ON comments(level,id);
     CREATE TABLE IF NOT EXISTS progress(owner TEXT COLLATE NOCASE,stage TEXT,hash TEXT,
         attempts INT,best INT,practice INT,PRIMARY KEY(owner,stage,hash));
+    CREATE TABLE IF NOT EXISTS runs(vid INTEGER,owner TEXT COLLATE NOCASE,day INTEGER,
+        score INTEGER,stamp INTEGER,PRIMARY KEY(vid,day,owner));
+    CREATE INDEX IF NOT EXISTS run_order ON runs(vid,day,score DESC,stamp,owner);
     CREATE TABLE IF NOT EXISTS reports(level INT,owner TEXT,PRIMARY KEY(level,owner));
     CREATE TABLE IF NOT EXISTS audit(version INT,actor TEXT,action TEXT,rating INT,stamp INT);
     """)
@@ -64,7 +67,7 @@ def require(cond,msg='Unauthorized',status=401):
 async def limits(req:Request,call_next):
     if req.method=='POST':
         n=req.headers.get('content-length','')
-        if not n.isdecimal() or len(n)>7 or int(n)>540000:
+        if not n.isdecimal() or len(n)>7 or int(n)>2450000:
             return Response(status_code=413)
         key=(req.client.host,req.url.path.split('/')[1])
         now=int(time.time()/60)
@@ -105,28 +108,93 @@ def auth(action:str,body:dict):
         return dict(token=token,name=u['name'] if u else name,role=u['role'] if u else 'player')
 
 def verify(data,keys):
-    require(len(data)>=24 and data[:6] in (b'FCLV\x05\x00',b'FCLV\x06\x00') and 0<len(keys)<=432000,'Invalid format or duration',400)
+    require(len(data)>=24 and data[:6] in (b'FCLV\x05\x00',b'FCLV\x06\x00',b'FCLV\x07\x00',b'FCLV\x08\x00') and 0<len(keys)<=432000,'Invalid format or duration',400)
     n,crc=struct.unpack_from('<II',data,6)
-    modern=data[4]==6
-    pos=14+n*(12 if modern else 8)
+    modern=data[4]>=6
+    v7=data[4]>=7
+    v8=data[4]==8
+    fixed=pos=14+n*(40 if v8 else 38 if v7 else 12 if modern else 8)
+    if v8:
+        require(n<=8000 and fixed<=len(data)<=2000000,'Invalid v8 size',400)
+        for offset in range(14,fixed,40):
+            count=struct.unpack_from('<H',data,offset+38)[0]
+            prev=struct.unpack_from('<H',data,offset+18)[0]
+            end=pos+2*count
+            require(end<=len(data) and (not count or prev),'Invalid group list',400)
+            for (gid,) in struct.iter_unpack('<H',data[pos:end]):
+                require(gid>prev,'Duplicate or unsorted groups',400)
+                prev=gid
+            pos=end
     require(0<n<=8000 and len(data)>=pos+10 and len(data)==pos+10+data[pos+3] and data[pos+3]<64 and zlib.crc32(data[14:])==crc,'Invalid level',400)
     require(data[-2]<(4 if modern else 3) and data[-1]<(6 if modern else 5) and re.fullmatch(rb"[A-Za-z0-9 _.'()-]*",data[pos+4:-6]) and b'..' not in data[pos+4:-6],'Invalid metadata',400)
-    for x,y,t,flip,*extra in struct.iter_unpack('<IHBBBBBB' if modern else '<IHBB',data[14:pos]):
-        if modern: require(1<=extra[0]<=8,'Invalid scale',400)
-        require(x<(400000 if modern else 100000) and y<(40000 if modern else 10000) and (t&63)<(42 if modern else 35) and (t&63) not in (2,22) and not flip&~12,'Remove StartPos or invalid object',400)
+    for x,y,t,flip,*extra in struct.iter_unpack('<IHBBBBBBH20xBBBB2x' if v8 else '<IHBBBBBBH20xBBBB' if v7 else '<IHBBBBBB' if modern else '<IHBB',data[14:fixed]):
+        if v7:
+            y+=extra[4]<<16
+            require(25<=extra[0]<=200 and extra[5]<=100 and extra[6]<13 and extra[7]<=1 and not extra[8],'Invalid settings',400)
+        elif modern: require(1<=extra[0]<=8,'Invalid scale',400)
+        require(x<(4000000 if v7 else 400000 if modern else 100000) and y<(400000 if v7 else 40000 if modern else 10000) and (t&63)<(56 if v8 else 51 if v7 else 42 if modern else 35) and (t&63) not in (2,22) and not flip&~12,'Remove StartPos or invalid object',400)
     simulate(data,keys)
 
-def simulate(data,keys):
+def simulate(data,keys,rank=False):
     require(0<len(keys)<=432000,"Invalid run",400)
     with slots,tempfile.TemporaryDirectory() as d:
         a,b=Path(d)/'map',Path(d)/'keys'
         a.write_bytes(data)
         b.write_bytes(keys)
         try:
-            proc=subprocess.run([root/('verify.exe' if os.name=='nt' else 'verify'),a,b],timeout=15)
+            proc=subprocess.run([root/('verify.exe' if os.name=='nt' else 'verify'),a,b]+(['rank'] if rank else []),timeout=15,stdout=subprocess.PIPE)
         except subprocess.TimeoutExpired: raise HTTPException(422,'Replay too complex')
         except OSError: raise HTTPException(503,'Replay verifier unavailable')
         require(proc.returncode==0,'Replay failed',422)
+        if rank:
+            require(proc.stdout.strip().isdigit(),'Update verifier',503)
+            score=int(proc.stdout.strip())
+            require(0<score<=100,'Empty run',422)
+            return score
+
+def store_run(c,vid,owner,score):
+    now=time.time_ns()
+    for day in (-1,now//86400000000000):
+        c.execute('''INSERT INTO runs VALUES(?,?,?,?,?)
+            ON CONFLICT(vid,day,owner) DO UPDATE SET score=excluded.score,stamp=excluded.stamp
+            WHERE excluded.score>runs.score''',(vid,owner,day,score,now))
+
+def playable(c,vid):
+    row=c.execute('''SELECT v.data,v.level,v.rating,v.state FROM versions v JOIN levels l ON v.level=l.id
+        WHERE v.id=? AND l.hidden=0 AND (v.state='approved' OR v.id=(
+            SELECT max(id) FROM versions WHERE level=l.id))''',(vid,)).fetchone()
+    require(row,'Missing version',404)
+    return row
+
+@app.get('/board/{vid}')
+def board(vid:int,request:Request,tab:str='global',page:int=Query(0,ge=0,le=100000)):
+    require(tab in ('global','friends','daily'),'Invalid board',400)
+    with closing(db()) as c:
+        playable(c,vid)
+        me=user(c,request)['name'] if tab=='friends' else None
+        day=int(time.time()//86400) if tab=='daily' else -1
+        return [dict(r) for r in c.execute('''SELECT r.owner AS name,r.score FROM runs r
+            JOIN users u ON u.name=r.owner WHERE r.vid=? AND r.day=? AND u.role!='banned'
+            AND (? IS NULL OR r.owner=? OR EXISTS(SELECT 1 FROM friends a JOIN friends b
+                ON a.src=b.dst AND a.dst=b.src WHERE a.src=? AND a.dst=r.owner))
+            ORDER BY r.score DESC,r.stamp,r.owner LIMIT 9 OFFSET ?''',(vid,day,me,me,me,page*8))]
+
+@app.post('/finish/run/{vid}')
+async def submit_run(vid:int,request:Request):
+    with closing(db()) as c:
+        me=user(c,request)['name']
+        data=playable(c,vid)['data']
+    score=await run_in_threadpool(simulate,data,await request.body(),True)
+    with closing(db()) as c,c:
+        c.execute('BEGIN IMMEDIATE')
+        row=playable(c,vid)
+        store_run(c,vid,me,score)
+        earned=0
+        if score==100 and row['state']=='approved':
+            earned=row['rating']*c.execute('INSERT OR IGNORE INTO awards VALUES(?,?,?)',
+                (me,'level:'+str(row['level']),row['rating'])).rowcount
+        return dict(score=score,earned=earned)
+
 
 @app.post('/publish/{title}')
 async def publish(title:str,request:Request):
@@ -145,6 +213,7 @@ async def publish(title:str,request:Request):
         require(not prev or prev['data']!=data,'Already published',409)
         rev=prev['rev']+1 if prev else 1
         c.execute('INSERT INTO versions(level,rev,data,replay) VALUES(?,?,?,?)',(lid,rev,data,keys))
+        store_run(c,c.execute('SELECT last_insert_rowid()').fetchone()[0],owner,100)
         return dict(id=lid,rev=rev)
 
 @app.get('/levels')
@@ -272,6 +341,7 @@ async def finish(kind:str,stage:str,request:Request):
         if kind=='rated':
             require(c.execute("""SELECT 1 FROM versions v JOIN levels l ON v.level=l.id
                 WHERE v.id=? AND hidden=0 AND state='approved' AND rating=?""",(stage,points)).fetchone(),'Rating changed',409)
+            store_run(c,int(stage),me,100)
         added=c.execute('INSERT OR IGNORE INTO awards VALUES(?,?,?)',(me,key,points)).rowcount
         return {'earned':points*added}
 

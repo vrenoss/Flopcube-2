@@ -14,4 +14,8 @@ void    select_all(t_lvl *lvl);
 void    draw_help(void);
 void    level_menu(t_app *app);
 
+void object_panel(t_app *a);
+int next_link(t_lvl *l);
+void select_links(t_lvl *l);
+void link_selection(t_lvl *l);
 #endif

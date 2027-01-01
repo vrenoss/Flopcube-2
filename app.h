@@ -27,6 +27,7 @@ typedef struct s_checkpoint
     char        *used;          // objets deja declenches
     double      cam_y;
     double      cam_goal;
+    int tick;
     double      time;           // instant de la musique
 } t_checkpoint;
 
@@ -87,6 +88,7 @@ void    editor_screen(t_app *app);
 int     editor_unsaved(t_app *app);
 void    play_screen(t_app *app);
 void    clear_checkpoints(t_app *app);
+int history_unsaved(t_app *a);
 void    history_reset(t_app *app);
 void    history_update(t_app *app);
 void    history_step(t_app *app, int redo);

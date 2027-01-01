@@ -171,10 +171,10 @@ int main(void)
     for(int m=0;m<=MODE_UFO;m++) if(m!=MODE_WAVE)
         for(int g=-1;g<=1;g+=2) for(int d=0;d<2;d++)
             for(int r=0;r<2;r++) for(int i=0;i<3;i++) chain(m,g,d,r,speeds[i]);
-    t_lvl *legacy = load_lvl("lvl/custom/Pentes.lvl");
+    t_lvl *legacy = load_lvl("tests/fixtures/Pentes.lvl");
     assert(legacy && legacy->nb_obj == 16);
     free_lvl(legacy);
-    t_lvl *demo = load_lvl("lvl/custom/Jonctions.lvl");
+    t_lvl *demo = load_lvl("tests/fixtures/Jonctions.lvl");
     assert(demo && demo->nb_obj == 8);
     for(int m=0;m<=MODE_UFO;m++) if(m!=MODE_WAVE)
         for(int i=0;i<3;i++)

@@ -61,7 +61,14 @@ assert finish(level(150)[36:]).json()['earned']==7
 assert finish(level(150)[36:]).json()['earned']==0
 assert client.get('/profile/Moderator').json()['fp']==7
 assert client.post('/finish/rated/2',headers=a,content=b'a').status_code==409
-assert client.post('/finish/official/test',headers=m,content=b'bad').status_code==422
+from unittest.mock import patch
+import shutil
+fixture=Path(temp.name)
+shutil.copytree(api.root/'tests/fixtures/lvl',fixture/'lvl')
+exe='verify.exe' if os.name=='nt' else 'verify'
+shutil.copy2(api.root/exe,fixture/exe)
+with patch.object(api,'root',fixture):
+    assert client.post('/finish/official/test',headers=m,content=b'bad').status_code==422
 print('Friends, profiles, replay rewards OK')
 
 # Ranking and quality are independent of replay points.
@@ -118,3 +125,64 @@ data=b'FCLV'+struct.pack('<HII',6,1,zlib.crc32(body))+body
 keys=bytes(math.ceil(18.6*720/8.372))
 api.verify(data,keys)
 print('0.5x replay OK')
+
+# v7: a spike at x=15. Death must occur exactly on the last submitted tick.
+def v7(x,t,group=0,target=0):
+    obj=bytearray(38)
+    struct.pack_into('<IHBBBBBB',obj,0,x*400,0,t,0,100,255,255,255)
+    struct.pack_into('<H',obj,18,group)
+    struct.pack_into('<H',obj,22,target)
+    return obj
+
+def packet7(objects,keys):
+    body=b''.join(objects)+bytes(10)
+    data=b'FCLV'+struct.pack('<HII',7,len(objects),zlib.crc32(body))+body
+    return struct.pack('<I',len(data))+data+keys
+
+clear=bytearray(level(150)[36:])
+clear[490:500]=bytes([1])*10
+clear=bytes(clear)
+spike=v7(15,0,1)
+assert post(packet7([spike],clear)).is_success
+assert client.get('/board/4').json()==[dict(name='Alice',score=100)]
+def submit(keys):
+    return client.post('/finish/run/4',headers=m,content=keys)
+death=bytes(math.ceil(8.4*720/10.386))
+assert submit(death[:-1]).status_code==422
+assert submit(death+b'\x00').status_code==422
+assert submit(death).json()==dict(score=45,earned=0)
+assert client.get('/board/4?tab=friends').status_code==401
+def board(tab):
+    return client.get('/board/4?tab='+tab,headers=m).json()
+assert len(board('global'))==2 and len(board('friends'))==1
+for name,headers in [('Alice',m),('Moderator',a)]:
+    assert client.post('/friend/'+name+'/add',headers=headers).is_success
+assert len(board('friends'))==2
+assert submit(clear).json()==dict(score=100,earned=0)
+assert client.post('/action/4/approve?rating=5',headers=m).is_success
+assert submit(clear).json()==dict(score=100,earned=0) # already awarded level 1
+with closing(api.db()) as c,c:
+    c.execute('UPDATE runs SET day=day-1 WHERE vid=4 AND day>=0')
+assert board('daily')==[]
+assert submit(death).is_success
+assert board('daily')==[dict(name='Moderator',score=45)]
+assert board('global')[1]['score']==100
+assert post(packet7([spike,v7(8,50,target=1)],bytes(len(clear)))).is_success
+assert client.get('/board/5').json()==[dict(name='Alice',score=100)]
+assert client.post('/action/5/hide',headers=m).is_success
+assert client.get('/board/5').status_code==404
+print('v7, Toggle replay, partial scores, friends, daily reset, revisions and visibility OK')
+
+demo=(api.root/'lvl/custom/Groups_v8.lvl').read_bytes()
+api.verify(demo,bytes(math.ceil(48.6*720/10.386)))
+broken=bytearray(demo)
+offset=14+40*struct.unpack_from('<I',broken,6)[0]
+struct.pack_into('<H',broken,offset,1)
+struct.pack_into('<I',broken,10,zlib.crc32(broken[14:]))
+try:
+    api.verify(bytes(broken),bytes(100))
+except api.HTTPException as exc:
+    assert exc.status_code==400
+else:
+    raise AssertionError("duplicate membership accepted")
+print('v8 demo and duplicate group rejection OK')

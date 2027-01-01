@@ -15,7 +15,7 @@ int main(void){
     navigate(ACCOUNT);assert(!req);
     strcpy(login,"NetworkTest");strcpy(password,"example-long-password");
     auth("register");wait_response(&a);assert(*session);
-    strcpy(a.lvl_path,"lvl/custom/Jonctions.lvl");
+    strcpy(a.lvl_path,"tests/fixtures/Jonctions.lvl");
     t_lvl *l=load_lvl(a.lvl_path);assert(l);
     a.custom=1;a.lvl=l;
     open_card(&a,SELECT,0);
@@ -47,6 +47,11 @@ int main(void){
     selected=0;vid=num(cJSON_GetArrayItem(rows,0),"vid");
     send_request(DOWNLOAD,TextFormat("/play/%d",vid),NULL,0);wait_response(&a);
     assert(a.lvl && lvl_hash(l)==lvl_hash(a.lvl));
+    for(int i=0;i<3;i++){
+        fetch_board(i,0);wait_response(&a);
+        assert(cJSON_GetArraySize(board_rows)==1 && num(cJSON_GetArrayItem(board_rows,0),"score")==100);
+    }
+    board_open=0;
     const char *map="community/Jonctions_1.lvl";
     t_stats record={18,73,91,18446744073709551615ULL};
     stats_save(map,&record);start_sync();wait_response(&a);

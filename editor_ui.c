@@ -1,6 +1,7 @@
 #include "slope.h"
 #include "editor_ui.h"
 #include <math.h>
+#include <string.h>
 
 // bouton dans le style du menu : jaune, gros bord noir, texte Comic Sans
 int gd_button(Rectangle r, const char *label, int size, int active)
@@ -31,17 +32,17 @@ typedef struct s_cat
 } t_cat;
 
 static const t_cat g_cats[] = {
-    {"Blocks", 9, {OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
-        OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_SLAB}},
+    {"Blocks", 10, {OBJ_BLOCK1, OBJ_BLOCK2, OBJ_BLOCK3, OBJ_BLOCK4,
+        OBJ_BLOCK5, OBJ_BLOCK6, OBJ_BLOCK7, OBJ_BLOCK8, OBJ_SLAB, OBJ_WHITE}},
     {"Slopes", 4, {OBJ_SLOPE, OBJ_SLOPE_2, OBJ_SLOPE_LONG, OBJ_SLOPE_LONG_2}},
-    {"Spikes", 1, {OBJ_SPIKE}},
+    {"Spikes", 6, {OBJ_SPIKE, OBJ_FLAT, OBJ_PIT, OBJ_SAW, OBJ_SAW_PINK, OBJ_SAW_GOLD}},
     {"Orbs & pads", 10, {OBJ_ORB_YELLOW, OBJ_ORB_BLUE, OBJ_PAD_YELLOW,
         OBJ_PAD_BLUE, OBJ_ORB_GREEN, OBJ_ORB_BLACK, OBJ_ORB_RED, OBJ_ORB_PURPLE, OBJ_PAD_RED, OBJ_PAD_PURPLE}},
     {"Portals", 10, {OBJ_PORTAL_CUBE, OBJ_PORTAL_SHIP, OBJ_PORTAL_BALL,
         OBJ_PORTAL_WAVE, OBJ_PORTAL_UFO, OBJ_PORTAL_INVERT,
         OBJ_PORTAL_NORMAL, OBJ_MINI, OBJ_FULL, OBJ_PORTAL_ROBOT}},
     {"Speed", 4, {OBJ_SPEED_HALF, OBJ_SPEED_1, OBJ_SPEED_2, OBJ_SPEED_3}},
-    {"Triggers", 2, {OBJ_COLOR, OBJ_STARTPOS}},
+    {"Triggers", 6, {OBJ_COLOR, OBJ_STARTPOS, OBJ_MOVE, OBJ_ALPHA, OBJ_ROTATE, OBJ_TOGGLE}},
 };
 # define CATS (int)(sizeof g_cats / sizeof g_cats[0])
 
@@ -49,6 +50,7 @@ static void icon(t_app *app, t_type type, Rectangle s)
 {
     const t_def *d = obj_def(type);
     double scale = 48 / fmax(d->img.width, d->img.height);
+    if(IS_SAW(type))scale=18;
     Rectangle r = obj_rect(0, 0, scale, d->img, app->rot);
     draw_obj(type, app->rot, s.x + 35 - r.x - r.width / 2,
         s.y + 38 - r.y - r.height / 2, scale, &app->assets);
@@ -129,6 +131,7 @@ void clip_copy(t_lvl *lvl)
         if (lvl->objs[i]->selected)
         {
             clip[n] = *lvl->objs[i];
+            groups_retain(clip+n);
             left = fmin(left, clip[n].x);
             bottom = fmax(bottom, clip[n].y + clip[n].h);
             n++;
@@ -146,6 +149,7 @@ void clip_copy(t_lvl *lvl)
         clip[i].x -= left;
         clip[i].y -= bottom;
     }
+    for(size_t i=0;i<g_clip_count;i++)groups_release(g_clip+i);
     free(g_clip);
     g_clip = clip;
     g_clip_count = n;
@@ -163,6 +167,11 @@ void clip_paste(t_app *app, Vector2 at)
         return ;
     for (size_t i = 0; i < app->lvl->nb_obj; i++)
         app->lvl->objs[i]->selected = 0;
+    static int remap[65536];
+    static unsigned char used[65536];
+    memset(remap,0,sizeof remap);memset(used,0,sizeof used);
+    for(size_t i=0;i<app->lvl->nb_obj;i++)used[app->lvl->objs[i]->link]=1;
+    int next=1;
     for (size_t i = 0; i < g_clip_count; i++)
     {
         t_obj *o = malloc(sizeof *o);
@@ -170,6 +179,13 @@ void clip_paste(t_app *app, Vector2 at)
         if (!o)
             return ;
         *o = g_clip[i];
+        groups_retain(o);
+        if(o->link && !remap[o->link]){
+            while(next<=65535 && used[next])next++;
+            if(next<=65535)remap[o->link]=next++;
+        }
+        o->link=remap[o->link];
+        if(app->lvl->filter)o->layer=app->lvl->filter-1;
         o->x += x;
         o->y += y;
         o->selected = 1;
@@ -180,7 +196,8 @@ void clip_paste(t_app *app, Vector2 at)
 void select_all(t_lvl *lvl)
 {
     for (size_t i = 0; i < lvl->nb_obj; i++)
-        lvl->objs[i]->selected = 1;
+        lvl->objs[i]->selected = editable(lvl,lvl->objs[i]);
+    lvl->selected_count=-1;
 }
 
 void draw_help(void)

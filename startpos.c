@@ -86,56 +86,64 @@ double apply_startpos(t_player *p, const t_lvl *lvl, const t_obj *start)
     return (time);
 }
 
-// avance de portail de vitesse en portail de vitesse jusqu'au temps voulu
-double x_at_time(const t_lvl *lvl, double size, double time)
-{
-    double x = PLAYER_SCREEN_X;
-    double speed = speed_value(lvl->start_speed);
+// The music preview and StartPos use the same piecewise linear timeline.
+typedef struct speed_segment {
+    double x,time,speed;
+    int index;
+} Segment;
 
-    while (1)
-    {
-        const t_obj *next = NULL;
-        double at = 0;
-
-        for (size_t i = 0; i < lvl->nb_obj; i++)
-        {
-            const t_obj *o = lvl->objs[i];
-            const t_def *d = obj_def(o->type);
-            double hit = obj_hit_rect(o->type, o->x, o->y, o->w, o->rot).x - size;
-
-            if ((d->kind == KIND_SPEED_HALF || (d->kind >= KIND_SPEED_1 && d->kind <= KIND_SPEED_3)) && hit > x && (!next || hit < at))
-            {
-                next = o;
-                at = hit;
-            }
-        }
-        if (!next || (at - x) / screen_pos_x(speed) >= time)
-            return (x + time * screen_pos_x(speed));
-        time -= (at - x) / screen_pos_x(speed);
-        x = at;
-        t_kind kind = obj_def(next->type)->kind;
-
-        speed = kind == KIND_SPEED_HALF ? SPEED_HALF : kind == KIND_SPEED_1 ? SPEED_1
-            : kind == KIND_SPEED_2 ? SPEED_2 : SPEED_3;
+static int compare_segment(const void *a,const void *b){
+    const Segment *u=a,*v=b;
+    return u->x<v->x?-1:u->x>v->x?1:u->index-v->index;
+}
+static Segment *timeline(t_lvl *l,double size){
+    if(l->segments && l->segment_speed==l->start_speed && l->segment_size==size)return l->segments;
+    free(l->segments);
+    int n=1;
+    for(size_t i=0;i<l->nb_obj;i++){
+        t_kind k=obj_def(l->objs[i]->type)->kind;
+        if(k==KIND_SPEED_HALF || (k>=KIND_SPEED_1 && k<=KIND_SPEED_3))n++;
     }
+    Segment *v=l->segments=malloc(n*sizeof *v);
+    if(!v)return NULL;
+    v[0]=(Segment){PLAYER_SCREEN_X,0,screen_pos_x(speed_value(l->start_speed)),0};
+    n=1;
+    for(size_t i=0;i<l->nb_obj;i++){
+        t_obj *o=l->objs[i];
+        t_kind k=obj_def(o->type)->kind;
+        if(k!=KIND_SPEED_HALF && (k<KIND_SPEED_1 || k>KIND_SPEED_3))continue;
+        double x=obj_hit_rect(o->type,o->x,o->y,o->w,o->rot).x-size;
+        if(x>PLAYER_SCREEN_X)v[n++]=(Segment){x,0,screen_pos_x(speed_value(k==KIND_SPEED_HALF?3:k-KIND_SPEED_1)),(int)i};
+    }
+    qsort(v,n,sizeof *v,compare_segment);
+    int used=1;
+    for(int i=1;i<n;i++){
+        Segment *prev=v+used-1;
+        if(v[i].x==prev->x)continue;
+        v[i].time=prev->time+(v[i].x-prev->x)/prev->speed;
+        v[used++]=v[i];
+    }
+    l->segment_count=used;l->segment_speed=l->start_speed;l->segment_size=size;
+    return v;
 }
 
-// inverse de x_at_time, par dichotomie (x augmente toujours avec le temps)
-double time_at_x(const t_lvl *lvl, double size, double x)
-{
-    double low = 0;
-    double high = (x - PLAYER_SCREEN_X) / screen_pos_x(SPEED_HALF);
-
-    if (high <= 0)
-        return (0);
-    for (int i = 0; i < 40; i++)
-    {
-        double mid = (low + high) / 2;
-
-        if (x_at_time(lvl, size, mid) < x)
-            low = mid;
-        else
-            high = mid;
+double x_at_time(t_lvl *l,double size,double time){
+    Segment *v=timeline(l,size);
+    if(!v)return PLAYER_SCREEN_X;
+    int lo=0,hi=l->segment_count;
+    while(lo+1<hi){
+        int mid=(lo+hi)/2;
+        if(v[mid].time<=time)lo=mid;else hi=mid;
     }
-    return (low);
+    return v[lo].x+(time-v[lo].time)*v[lo].speed;
+}
+double time_at_x(t_lvl *l,double size,double x){
+    Segment *v=timeline(l,size);
+    if(!v || x<=PLAYER_SCREEN_X)return 0;
+    int lo=0,hi=l->segment_count;
+    while(lo+1<hi){
+        int mid=(lo+hi)/2;
+        if(v[mid].x<=x)lo=mid;else hi=mid;
+    }
+    return v[lo].time+(x-v[lo].x)/v[lo].speed;
 }

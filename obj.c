@@ -5,6 +5,21 @@
 
 // img et hit : x, y, largeur, hauteur en fraction d'une case
 static const t_def g_defs[OBJ_COUNT] = {
+    [OBJ_OLD_SAW] = {"Saw",1,{0,0,1,1},{.09,.09,.82,.82},TEX_SAW,KIND_SOLID},
+    [OBJ_OLD_PINK] = {"Pink saw",1,{0,0,1,1},{.09,.09,.82,.82},TEX_SAW_PINK,KIND_SOLID},
+    [OBJ_OLD_GOLD] = {"Gold saw",1,{0,0,1,1},{.09,.09,.82,.82},TEX_SAW_GOLD,KIND_SOLID},
+    // Collision measurements use a 30-unit grid. Keep the v7 IDs for old replays.
+    [OBJ_SAW]={"Small saw",1,{-5./30,-5./30,40./30,40./30},{.1,.1,.8,.8},TEX_SAW,KIND_SOLID},
+    [OBJ_SAW_PINK]={"Medium saw",1,{-.5,-.5,2,2},{-.22,-.22,1.44,1.44},TEX_SAW_PINK,KIND_SOLID},
+    [OBJ_SAW_GOLD]={"Large saw",1,{-27.5/30,-27.5/30,85./30,85./30},{-17.3/30,-17.3/30,64.6/30,64.6/30},TEX_SAW_GOLD,KIND_SOLID},
+    [OBJ_FLAT]={"Low spikes",1,{0,.75,1,.25},{.35,.775,.3,.2},TEX_FLAT,KIND_SOLID},
+    [OBJ_PIT]={"Ground spikes",1,{0,.6,1,.4},{.35,.62,.3,.36},TEX_FLAT,KIND_SOLID},
+    [OBJ_OLD_FLAT] = {"Flat spikes",1,{0,.75,1,.25},{.06,.84,.88,.16},TEX_FLAT,KIND_SOLID},
+    [OBJ_WHITE] = {"White deco",0,{0,0,1,1},{0,0,0,0},TEX_WHITE,KIND_SOLID},
+    [OBJ_MOVE] = {"Move",0,{0,0,1,1},{0,0,0,0},TEX_MOVE,KIND_SOLID},
+    [OBJ_ALPHA] = {"Alpha",0,{0,0,1,1},{0,0,0,0},TEX_ALPHA,KIND_SOLID},
+    [OBJ_ROTATE] = {"Rotate",0,{0,0,1,1},{0,0,0,0},TEX_ROTATE,KIND_SOLID},
+    [OBJ_TOGGLE] = {"Toggle",0,{0,0,1,1},{0,0,0,0},TEX_TOGGLE,KIND_SOLID},
     [OBJ_ORB_RED] = {"Orb Red",0,{0,0,1,1},{-.1,-.1,1.2,1.2},TEX_ORB_RED,KIND_ORB_RED},
     [OBJ_ORB_PURPLE] = {"Orb Purple",0,{0,0,1,1},{-.1,-.1,1.2,1.2},TEX_ORB_PURPLE,KIND_ORB_PURPLE},
     [OBJ_PAD_RED] = {"Pad Red",0,{0,0,1,1},{.08,.87,.84,.13},TEX_PAD_RED,KIND_PAD_RED},
@@ -100,7 +115,7 @@ Rectangle obj_hit_rect(t_type type, double x, double y, double size, int rot)
     return hit;
 }
 
-void draw_obj_alpha(t_type type, int rot, double x, double y, double size,
+static void sprite(Color tint, double extra, t_type type, int rot, double x, double y, double size,
     t_assets *assets, float alpha)
 {
     const t_def *d = obj_def(type);
@@ -193,9 +208,21 @@ void draw_obj_alpha(t_type type, int rot, double x, double y, double size,
     dst.y += origin.y;
     if (tex.id)
         DrawTexturePro(tex, (Rectangle){0, 0, tex.width * (flip_x ? -1 : 1),
-            tex.height * (flip_y ? -1 : 1)}, dst, origin, angle * 90.0f, Fade(WHITE, alpha));
-    else
+            tex.height * (flip_y ? -1 : 1)}, dst, origin, angle * 90.0f + extra, Fade(tint, alpha));
+    else if (type < OBJ_OLD_SAW)
         DrawRectanglePro(dst, origin, angle * 90.0f, Fade(d->deadly ? RED : GREEN, alpha));
+}
+
+void draw_obj_alpha(t_type type,int rot,double x,double y,double size,t_assets *assets,float alpha)
+{
+    sprite(WHITE,0,type,rot,x,y,size,assets,alpha);
+}
+
+void draw_instance(const t_obj *o,t_assets *assets,float fade,double time)
+{
+    double spin = IS_SAW(o->type) ? time*((o->type==OBJ_SAW_PINK || o->type==OBJ_OLD_PINK)?-210:165) : 0;
+    if (!o->disabled && o->alpha>0)
+        sprite(o->color,o->angle+spin,o->type,o->rot,o->x,o->y,o->w,assets,fade*o->alpha);
 }
 
 void draw_obj(t_type type, int rot, double x, double y, double size,
@@ -206,7 +233,7 @@ void draw_obj(t_type type, int rot, double x, double y, double size,
 
 t_obj *create_obj(double x, double y, double size, t_type type, int rot)
 {
-    t_obj *obj = malloc(sizeof(t_obj));
+    t_obj *obj = calloc(1,sizeof(t_obj));
 
     if (!obj)
         return NULL;
@@ -216,8 +243,55 @@ t_obj *create_obj(double x, double y, double size, t_type type, int rot)
     obj->h = size;
     obj->type = type;
     obj->rot = rot;
-    obj->color = SKYBLUE;
+    obj->color = type==OBJ_COLOR ? SKYBLUE : WHITE;
+    obj->alpha = 1;
+    if (IS_EVENT(type)) {
+        obj->target=1;
+        obj->duration=1000;
+        if(type==OBJ_MOVE)obj->dx=10;
+        if(type==OBJ_ROTATE)obj->degrees=90;
+    }
     obj->selected = 0;
     obj->used = 0;
     return obj;
+}
+
+int group_count(const t_obj *o){
+    return o->group ? 1+(o->extra?(int)o->extra->count:0) : 0;
+}
+int group_at(const t_obj *o,int i){
+    return i?o->extra->ids[i-1]:o->group;
+}
+void groups_retain(t_obj *o){
+    if(o->extra)o->extra->refs++;
+}
+void groups_release(t_obj *o){
+    if(o->extra && !--o->extra->refs)free(o->extra);
+    o->extra=NULL;
+}
+void obj_free(t_obj *o){
+    if(o)groups_release(o);
+    free(o);
+}
+// Keep the first ID inline. Allocate a sorted tail only for multi-group objects.
+int group_edit(t_obj *o,int id,int add){
+    if(id<1 || id>65535)return 0;
+    int n=group_count(o),at=0;
+    while(at<n && group_at(o,at)<id)at++;
+    if((at<n && group_at(o,at)==id)==add)return 0;
+    int size=n+(add?1:-1);
+    GroupList *tail=NULL;
+    if(size>1){
+        tail=malloc(sizeof *tail+(size-1)*sizeof *tail->ids);
+        if(!tail)return -1;
+        tail->refs=1;tail->count=size-1;
+    }
+    int first=0;
+    for(int i=0;i<size;i++){
+        int v=add && i==at?id:group_at(o,i<at?i:i+(add?-1:1));
+        if(i)tail->ids[i-1]=v;else first=v;
+    }
+    groups_release(o);
+    o->group=first;o->extra=tail;
+    return 1;
 }

@@ -20,10 +20,11 @@ int replace_file(const char *from, const char *to);
 **   version 1 (encore lue) : colonne u16 | ligne u8 | type u8
 **   octet type : 6 bits de type, puis 2 bits de rotation (poids forts)
 */
-#define VERSION 6
+#define VERSION 8
 #define START 6     // v4 : debut musique en ms u32, vitesse u8, mode u8
 #define META 4      // r, g, b, longueur du nom
-#define OBJ_SIZE 12 // v6 : x et bas en 1/40 de case, miroirs, taille en quarts, RGB
+#define OBJ_SIZE 40 // v7 fields + uint16 extra count, then packed ID tails before metadata
+#define MAX_EXTRA 4000000u
 #define HEADER 14
 #define MAX_OBJS 100000
 
@@ -72,12 +73,27 @@ t_lvl *load_lvl(const char *path)
         || (version = get(head + 4, 2)) < 1 || version > VERSION
         || (count = get(head + 6, 4)) > MAX_OBJS)
         goto end;
-    size = version == 1 ? 4 : version < 5 ? 7 : version == 5 ? 8 : OBJ_SIZE;
+    size = version == 1 ? 4 : version < 5 ? 7 : version == 5 ? 8 : version == 6 ? 12 : version == 7 ? 38 : OBJ_SIZE;
     len = (size_t)count * size;
+    size_t cursor=len;
+    if(version==8){
+        if(fseek(file,0,SEEK_END))goto end;
+        long bytes=ftell(file);
+        if(bytes<HEADER || (size_t)bytes<HEADER+len ||
+           (size_t)bytes>HEADER+len+2*MAX_EXTRA+META+MUSIC_NAME+START ||
+           fseek(file,HEADER,SEEK_SET))goto end;
+        len=bytes-HEADER;
+    }
     data = malloc(len + META + MUSIC_NAME + START);
     if (!data)
         goto end;
     got = fread(data, 1, len + META + MUSIC_NAME + START, file);
+    if(version==8){
+        if(got!=len)goto end;
+        len=cursor;
+        for(size_t i=0;i<count;i++)len+=2*get(data+i*size+38,2);
+        if(len>got || len-cursor>2*MAX_EXTRA)goto end;
+    }
     if (version >= 3)
     {
         if (got < len + META || data[len + 3] >= MUSIC_NAME
@@ -89,6 +105,7 @@ t_lvl *load_lvl(const char *path)
         if (got < len + extra)
             goto end;
     }
+    if(version==8 && got!=len+extra)goto end;
     if (got < len || crc32(data, len + extra) != get(head + 10, 4))
         goto end;
     lvl = create_lvl("lvl");
@@ -127,10 +144,44 @@ t_lvl *load_lvl(const char *path)
             row = get(in+4, 2) / 40.0;
             scale = in[8] / 4.0;
         }
+        if (version>=7) {
+            if (in[8]<25 || in[8]>200 || (byte&63)>=OBJ_COUNT ||
+                in[34]>100 || in[35]>=EASE_COUNT || in[36]>1) {
+                free_lvl(lvl); lvl=NULL; goto end;
+            }
+            col=get(in,4)/400.;
+            row=(get(in+4,2)+65536.*get(in+12,2))/400.;
+            scale=in[8]/100.;
+        }
         t_obj *o = create_obj(col*b, GROUND_Y-(row+scale)*b, b*scale,
                 type, (byte >> 6) | (version >= 5 ? in[7] & 12 : 0));
         if (!o) { free_lvl(lvl); lvl=NULL; goto end; }
-        if (version == 6) o->color = (Color){in[9],in[10],in[11],255};
+        if (version>=7 || (version==6 && type==OBJ_COLOR)) o->color = (Color){in[9],in[10],in[11],255};
+        if(version>=7){
+            o->z=(int16_t)get(in+14,2);
+            o->layer=get(in+16,2);
+            o->group=get(in+18,2);
+            int more=version==8?get(in+38,2):0;
+            if(more){
+                GroupList *tail=malloc(sizeof *tail+2*more);
+                if(!tail || !o->group){free(tail);obj_free(o);free_lvl(lvl);lvl=NULL;goto end;}
+                tail->count=more;tail->refs=1;o->extra=tail;
+                int prev=o->group;
+                for(int j=0;j<more;j++){
+                    int id=get(data+cursor,2);cursor+=2;
+                    if(id<=prev){obj_free(o);free_lvl(lvl);lvl=NULL;goto end;}
+                    tail->ids[j]=prev=id;
+                }
+            }
+            o->link=get(in+20,2);
+            o->target=get(in+22,2);
+            o->duration=get(in+24,2);
+            o->dx=(int16_t)get(in+26,2);
+            o->dy=(int16_t)get(in+28,2);
+            o->degrees=(int16_t)get(in+30,2);
+            o->pivot=get(in+32,2);
+            o->opacity=in[34]; o->ease=in[35]; o->flags=in[36];
+        }
         add_obj(o, lvl);
     }
 end:
@@ -142,7 +193,13 @@ end:
 // ecrit dans un fichier temporaire puis renomme : pas de niveau a moitie ecrit
 int save_lvl(const t_lvl *lvl, const char *path)
 {
+    if(lvl->nb_obj>MAX_OBJS)return 0;
     size_t len = lvl->nb_obj * OBJ_SIZE;
+    size_t cursor=len;
+    for(size_t i=0;i<lvl->nb_obj;i++){
+        if(lvl->objs[i]->extra)len+=2*lvl->objs[i]->extra->count;
+        if(len-cursor>2*MAX_EXTRA)return 0;
+    }
     size_t name = strlen(lvl->music);
     size_t total = len + META + name + START;
     uint8_t *data = malloc(total);
@@ -160,11 +217,28 @@ int save_lvl(const t_lvl *lvl, const char *path)
 
         uint8_t *out = data + i * OBJ_SIZE;
 
-        put(out, (uint32_t)lround(o->x / b * 40), 4);
-        put(out + 4, (uint32_t)lround((GROUND_Y - o->y - o->w) / b * 40), 2);
+        put(out, (uint32_t)lround(o->x / b * 400), 4);
+        uint32_t row=(uint32_t)lround((GROUND_Y-o->y-o->w)/b*400);
+        put(out+4,row,2);
+        put(out+12,row>>16,2);
+        put(out+14,o->z,2);
+        put(out+16,o->layer,2);
+        put(out+18,o->group,2);
+        put(out+38,o->extra?o->extra->count:0,2);
+        for(int j=1;j<group_count(o);j++){
+            put(data+cursor,group_at(o,j),2);cursor+=2;
+        }
+        put(out+20,o->link,2);
+        put(out+22,o->target,2);
+        put(out+24,o->duration,2);
+        put(out+26,o->dx,2);
+        put(out+28,o->dy,2);
+        put(out+30,o->degrees,2);
+        put(out+32,o->pivot,2);
+        out[34]=o->opacity; out[35]=o->ease; out[36]=o->flags; out[37]=0;
         out[6] = o->type | ((o->rot & OBJ_ROT_MASK) << 6);
         out[7] = o->rot & (OBJ_FLIP_X | OBJ_FLIP_Y);
-        out[8] = lround(o->w * 4 / b);
+        out[8] = lround(o->w * 100 / b);
         out[9] = o->color.r;
         out[10] = o->color.g;
         out[11] = o->color.b;
